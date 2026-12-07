@@ -145,8 +145,39 @@ test('Cancella tutto asks first, then leaves nothing behind', async ({ page }) =
   await expect(page.getByRole('button', { name: 'Crea' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Riprendi i tuoi adesivi' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Crea' }).click();
-  await expect(page.getByRole('button', { name: 'Trascina o tocca' })).toBeVisible();
+  try {
+    await expect(page.getByRole('button', { name: 'Trascina o tocca' })).toBeVisible();
+  } catch (e) {
+    // seen only on GitHub, now and then: say what the page shows and what this browser still keeps
+    throw new Error(`${(e as Error).message}
+--- page ---
+${await page.locator('body').innerText()}
+--- kept ---
+${await kept(page)}`);
+  }
 });
+
+/** what localStorage and IndexedDB still hold, in short */
+async function kept(page: Page) {
+  return page.evaluate(async () => {
+    const local = localStorage.getItem('fsg-state');
+    const db = await new Promise<IDBDatabase>((ok, ko) => {
+      const r = indexedDB.open('fsg', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('files');
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => ko(r.error);
+    });
+    const all = (fn: 'getAllKeys' | 'getAll') => new Promise<unknown[]>((ok) => {
+      const r = db.transaction('files').objectStore('files')[fn]();
+      r.onsuccess = () => ok(r.result);
+    });
+    const [keys, values] = [await all('getAllKeys'), await all('getAll')];
+    db.close();
+    const size = (v: unknown) => (Array.isArray(v) ? `${v.length} items` : v instanceof Blob ? `blob ${v.size}` : typeof v);
+    return `localStorage: ${local}
+indexedDB: ${keys.map((k, i) => `${k}=${size(values[i])}`).join(', ') || 'empty'}`;
+  });
+}
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
