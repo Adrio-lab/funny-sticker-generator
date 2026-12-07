@@ -1,0 +1,10 @@
+{
+  "name": "funny-sticker-generator",
+  "compatibility_date": "2026-12-01",
+  // the page: static files; anything that is not a file (only /api/stickers) goes to the Worker
+  "main": "./apps/api/src/index.ts",
+  "assets": {
+    "directory": "./apps/web/dist"
+  }
+  // phase 2 adds: the StickerQuota Durable Object, its migration and the "vars" (model, quality, daily limits)
+}

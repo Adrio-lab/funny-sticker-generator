@@ -1,0 +1,69 @@
+/* Interface style: black-and-white editorial frame, pastel blocks (same design system as Cutting Mat Wallpaper).
+   Only the interface uses it: the stickers keep their own colours. */
+:root {
+  color-scheme: light;
+  --ink: #000000;
+  --canvas: #ffffff;
+  --hairline: #e6e6e6;
+  --hairline-soft: #f1f1f1;
+  --surface-soft: #f7f7f5;
+  --block-lime: #dceeb1;
+  --block-lilac: #c5b0f4;
+  --block-cream: #f4ecd6;
+  --block-mint: #c8e6cd;
+  --block-coral: #f3c9b6;
+  --muted: #6b6b67;
+  --success: #2e9e5b;
+  --sans: 'Inter Variable', 'SF Pro Display', system-ui, helvetica, sans-serif;
+  --mono: 'JetBrains Mono', 'SF Mono', menlo, monospace;
+  font-family: var(--sans);
+  font-feature-settings: 'kern';
+}
+body { margin: 0; background: var(--surface-soft); color: var(--ink); min-height: 100vh; }
+
+/* shared pieces used by every step */
+h1 { font-size: 28px; font-weight: 540; line-height: 1.2; letter-spacing: -0.4px; margin: 0; }
+.row { display: flex; gap: 10px; align-items: center; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.field { display: grid; gap: 6px; font-size: 15px; font-weight: 480; }
+.check { display: flex; gap: 10px; align-items: center; font-size: 16px; font-weight: 330; }
+.check input { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); }
+input[type='text'], input[type='number'], textarea, select {
+  background: var(--canvas); color: var(--ink); border: 1px solid var(--hairline); border-radius: 12px;
+  padding: 13px 14px; font: inherit; font-size: 16px; font-weight: 330; width: 100%; box-sizing: border-box;
+}
+select {
+  appearance: none; padding-right: 38px; cursor: pointer; font-weight: 480;
+  background: var(--canvas) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 15px center;
+}
+textarea { resize: vertical; line-height: 1.45; }
+input[type='color'] { width: 52px; height: 52px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--canvas); padding: 4px; cursor: pointer; }
+input[type='range'] { width: 100%; accent-color: var(--ink); }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+button { font: inherit; font-size: 16px; font-weight: 480; line-height: 1.4; border-radius: 50px; cursor: pointer; border: none; color: inherit; }
+button:active:not(:disabled) { transform: scale(0.98); }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+.primary { background: var(--ink); color: var(--canvas); padding: 14px 22px; min-height: 52px; font-size: 17px; }
+.ghost { background: var(--surface-soft); padding: 14px 22px; min-height: 52px; }
+/* every button that moves to the next screen looks the same: full width, black, tall */
+.next {
+  display: block; width: 100%; min-height: 60px; padding: 16px 24px; background: var(--ink); color: var(--canvas);
+  font-size: 18px; font-weight: 540; letter-spacing: -0.1px; transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.next:hover { transform: translateY(-1px); }
+.text { background: none; padding: 6px 0; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; justify-self: start; }
+
+.seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 50px; background: var(--surface-soft); width: fit-content; }
+.seg.wide { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: auto; }
+.seg label { padding: 10px 18px; border-radius: 50px; font-size: 16px; font-weight: 480; cursor: pointer; text-align: center; transition: background 0.2s, color 0.2s; }
+.seg label.on { background: var(--ink); color: var(--canvas); }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.notice { font-size: 15px; font-weight: 330; line-height: 1.45; background: var(--block-cream); padding: 12px 14px; border-radius: 12px; margin: 0; }
+
+@media (max-width: 480px) {
+  h1 { font-size: 24px; }
+}
+

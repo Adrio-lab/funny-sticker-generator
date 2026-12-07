@@ -1,0 +1,16 @@
+{
+  "name": "funny-sticker-generator",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w apps/web",
+    "build": "npm run build -w apps/web",
+    "test": "npm test -w packages/core && npm test -w apps/api",
+    "check": "npm run check -w apps/web && npm run check -w apps/api",
+    "test:visual": "npm run test:visual -w apps/web"
+  }
+}
