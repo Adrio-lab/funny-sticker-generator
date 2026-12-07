@@ -3,14 +3,15 @@
    * The result, always in front: a square 3×3 sheet.
    * Empty → nine dashed places; photos → the photos, faded, "where the stickers will come from";
    * stickers → the real ones, the ones not chosen for download barely visible.
-   * While the photos are being picked (first step), they float in a slow circle instead, waiting for "Continua".
+   * While the photos are being picked and the style chosen (first two steps), they float in a slow circle instead;
+   * on the style step the chosen style's sticker joins the circle, like the ingredients of a recipe.
    */
   import { untrack } from 'svelte';
   import { scale } from 'svelte/transition';
   import { files } from './files.svelte';
   import { app } from './state.svelte';
 
-  type Cell = { key: string; src: string | null; kind: 'empty' | 'photo' | 'sticker' | 'example'; off?: boolean };
+  type Cell = { key: string; src: string | null; kind: 'empty' | 'photo' | 'sticker'; off?: boolean };
 
   const cells = $derived.by((): Cell[] => {
     const { stickers, photos } = files;
@@ -26,20 +27,25 @@
     if (photos.length) {
       return Array.from({ length: 9 }, (_, i) => {
         const p = photos[i % photos.length];
-        // on the style step, the middle place shows what the chosen style looks like
-        if (i === 4 && app.step === 1 && !app.intro) return { key: `style-${app.style}`, src: `/styles/${app.style}.svg`, kind: 'example' };
         return { key: `${p.id}-${i}`, src: files.url(p.id, p.blob), kind: 'photo' };
       });
     }
     return Array.from({ length: 9 }, (_, i) => ({ key: `e${i}`, src: null, kind: 'empty' }));
   });
 
-  /** the first step with photos: the orbit */
-  const orbit = $derived(!app.intro && app.step === 0 && !files.stickers.length && files.photos.length > 0);
-  const n = $derived(files.photos.length);
-  /** one photo sits in the middle; two or three go round it, evenly spaced (in % of the sheet) */
-  const radius = $derived(n === 1 ? 0 : 27);
-  const size = $derived(n === 1 ? 46 : n === 2 ? 36 : 32);
+  /** the first two steps with photos: the orbit (the same one, so it carries on from one step to the next) */
+  const orbit = $derived(!app.intro && app.step <= 1 && !files.stickers.length && files.photos.length > 0);
+  type Item = { id: string; src: string; kind: 'photo' | 'style' };
+  /** what goes round: the photos, and on the style step the chosen style's sticker (a new style pops in, the old one out) */
+  const items = $derived.by((): Item[] => {
+    const list: Item[] = files.photos.map((p) => ({ id: p.id, src: files.url(p.id, p.blob), kind: 'photo' }));
+    if (app.step === 1) list.push({ id: `style-${app.style}`, src: `/styles/${app.style}.svg`, kind: 'style' });
+    return list;
+  });
+  const n = $derived(items.length);
+  /** one item sits in the middle; more go round it, evenly spaced (in % of the sheet) */
+  const radius = $derived(n === 1 ? 0 : n === 4 ? 29 : 27);
+  const size = $derived(n === 1 ? 46 : n === 2 ? 36 : n === 3 ? 32 : 28);
 
   /**
    * Where each photo is, in % of the sheet. A small animation loop: the ring turns once every 28 s,
@@ -58,7 +64,7 @@
     const tick = (now: number) => {
       const dt = Math.min(now - last, 50);
       last = now;
-      const ids = files.photos.map((p) => p.id);
+      const ids = items.map((it) => it.id);
       const ease = still ? 1 : Math.min(1, dt / 220);
       if (!still) spin = (spin + (dt * 360) / TURN_MS) % 360;
       r += (radius - r) * ease;
@@ -86,10 +92,10 @@
 {#if orbit}
   <div class="sheet orbit" role="img" aria-label={label} style:--r={radius} style:--s={size}>
     <div class="path" aria-hidden="true"></div>
-    {#each files.photos as p, i (p.id)}
-      <div class="place" style:translate="{pos[p.id]?.x ?? 0}cqw {pos[p.id]?.y ?? 0}cqw" out:scale={{ duration: 220, start: 0.6 }}>
+    {#each items as it, i (it.id)}
+      <div class="place {it.kind}" style:translate="{pos[it.id]?.x ?? 0}cqw {pos[it.id]?.y ?? 0}cqw" out:scale={{ duration: 220, start: 0.6 }}>
         <div class="bob" style:--d="{i * -1.1}s">
-          <img src={files.url(p.id, p.blob)} alt="" draggable="false" />
+          <img src={it.src} alt="" draggable="false" />
         </div>
       </div>
     {/each}
@@ -116,10 +122,8 @@
   }
   .empty { border: 2px dashed var(--hairline); }
   img { width: 100%; height: 100%; display: block; user-select: none; }
-  .photo img { object-fit: cover; opacity: 0.55; }
-  .sticker, .example { overflow: visible; }
-  .example img { object-fit: contain; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.15)); }
-  .example { animation-name: peel; animation-delay: 0s; animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1); }
+  span.photo img { object-fit: cover; opacity: 0.55; }
+  .sticker { overflow: visible; }
   .sticker img { object-fit: contain; transition: opacity 0.2s; }
   .sticker.off img { opacity: 0.3; }
   .sticker { animation-name: peel; animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1); }
@@ -148,6 +152,10 @@
     animation: pop 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) both, bob 3.4s var(--d) ease-in-out infinite;
   }
   .bob img { object-fit: cover; }
+  /* the style's sticker: no frame, its own die-cut shape with a shadow, a little bigger, popping in with a spin */
+  .style .bob { border-radius: 0; overflow: visible; box-shadow: none; scale: 1.12;
+    animation: peel 0.7s cubic-bezier(0.3, 1.4, 0.5, 1) both, bob 3.4s var(--d) ease-in-out infinite; }
+  .style img { object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.16)); }
   @keyframes bob { 0%, 100% { translate: 0 -4%; rotate: -3deg; } 50% { translate: 0 4%; rotate: 3deg; } }
   @keyframes pop { from { scale: 0.2; opacity: 0; } }
 

@@ -98,11 +98,14 @@ test('style: Meme recommended and pre-selected, a choice is kept, Salta goes bac
   await expect(page.getByRole('heading', { name: 'Che stile vuoi?' })).toBeVisible();
   await expect(page.getByRole('radio', { name: /Meme/ })).toBeChecked();
   await expect(page.locator('label', { hasText: 'Meme' }).getByText('consigliato')).toBeVisible();
-  const example = page.locator('.sheet .example img');
+  const example = page.locator('.sheet .place.style img');
   await expect(example).toHaveAttribute('src', '/styles/meme.svg');
 
   await page.getByText('Kawaii').click();
   await expect(page.getByRole('radio', { name: /Kawaii/ })).toBeChecked();
+  // the new style's sticker pops into the circle, the old one leaves
+  await expect(page.locator('.sheet .place.style img[src="/styles/kawaii.svg"]')).toBeVisible();
+  await expect(example).toHaveCount(1);
   await expect(example).toHaveAttribute('src', '/styles/kawaii.svg');
   // every example really exists
   for (const id of ['meme', 'cartoon', 'kawaii', 'retro']) expect((await page.request.get(`/styles/${id}.svg`)).ok()).toBe(true);

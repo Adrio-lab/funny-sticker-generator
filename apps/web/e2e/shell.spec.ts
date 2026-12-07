@@ -65,8 +65,9 @@ test('with photos: the sheet shows them, and a reload stays on the same step', a
   await expect(sheet.locator('img')).toHaveCount(2);
   await next(page).click();
   await expect(heading(page, 'Che stile vuoi?')).toBeVisible();
-  // style step: back to the 3×3 sheet, the style example in the middle
-  await expect(sheet.locator('img')).toHaveCount(9);
+  // style step: the same circle carries on, with the chosen style's sticker going round too
+  await expect(sheet.locator('img')).toHaveCount(3);
+  await expect(sheet.locator('.place.style img')).toHaveAttribute('src', '/styles/meme.svg');
   await page.reload();
   await expect(heading(page, 'Che stile vuoi?')).toBeVisible();
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
