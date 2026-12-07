@@ -1,18 +1,15 @@
 <script lang="ts">
-  import { canReach } from '@fsg/core';
   import { onMount } from 'svelte';
   import { files } from './files.svelte';
-  import { app, boot, go, progress, save, STEPS } from './state.svelte';
+  import { app, boot, go, save, STEPS } from './state.svelte';
   import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
   import Intro from './steps/Intro.svelte';
+  import Done from './steps/Done.svelte';
   import Photos from './steps/Photos.svelte';
+  import Toast from './Toast.svelte';
   import Result from './steps/Result.svelte';
   import Style from './steps/Style.svelte';
-  import Step from './steps/Step.svelte';
-
-  /** one question per screen */
-  const TITLES = ['Quali foto usiamo?', 'Che stile vuoi?', 'I tuoi adesivi', 'Pronti'];
 
   /** back: from the first step to the landing screen, else one step */
   function back() {
@@ -60,13 +57,13 @@
       {#if app.step === 0}<Photos />
       {:else if app.step === 1}<Style />
       {:else if app.step === 2}<Result />
-      {:else}
-        <Step title={TITLES[app.step]} canNext={app.step < STEPS.length - 1 && canReach(app.step + 1, progress())} onnext={() => go(app.step + 1)} />
-      {/if}
+      {:else}<Done />{/if}
     </div>
   {/key}
 </main>
 {/if}
+
+<Toast />
 
 <style>
   header { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 16px; padding: 16px 24px; max-width: 880px; margin: 0 auto; }

@@ -36,7 +36,7 @@
   );
 </script>
 
-<div class="sheet" role="img" aria-label={label}>
+<div class="sheet" class:land={app.step === 3 && !app.intro} role="img" aria-label={label}>
   {#each cells as c, i (c.key)}
     <span class={c.kind} class:off={c.off} style:--i={i}>
       {#if c.src}<img src={c.src} alt="" draggable="false" />{/if}
@@ -63,7 +63,16 @@
   .sticker img { object-fit: contain; transition: opacity 0.2s; }
   .sticker.off img { opacity: 0.3; }
   .sticker { animation-name: peel; animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1); }
+  /* the last step: the sheet lands, bounces a little, and a light line sweeps across it once */
+  .land { position: relative; overflow: hidden; animation: land 0.8s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+  .land::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.75) 50%, transparent 60%);
+    transform: translateX(-100%); animation: sweep 0.9s 0.5s ease-out both;
+  }
+  @keyframes land { from { transform: translateY(-18px) scale(0.97); } }
+  @keyframes sweep { to { transform: translateX(100%); } }
   @keyframes in { from { opacity: 0; transform: scale(0.9); } }
   @keyframes peel { from { opacity: 0; transform: scale(0.3) rotate(-25deg); } }
-  @media (prefers-reduced-motion: reduce) { span { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { span, .land { animation: none; } .land::after { display: none; } }
 </style>

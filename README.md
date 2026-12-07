@@ -4,7 +4,7 @@ Web app gratuita e open source (MIT) di boostudio: carichi fino a 5 foto e ottie
 da scaricare (PNG, ZIP, formato WhatsApp e Telegram). Sorella di Cutting Mat Wallpaper: stesso design system,
 stesso modo di usarla.
 
-Il piano completo è in [PIANO.md](PIANO.md). Stato: **fase 5** completata (foto, stile, generazione con attesa, ritaglio e scelta degli adesivi). Manca il download (fase 6).
+Il piano completo è in [PIANO.md](PIANO.md). Stato: **fase 6** completata: il percorso è completo (foto, stile, generazione, scelta, download). Restano rifinitura e pubblicazione.
 
 ## Comandi
 
