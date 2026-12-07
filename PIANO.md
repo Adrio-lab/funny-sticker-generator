@@ -107,8 +107,8 @@ Un **foglio quadrato 3×3** su `--canvas`, raggio 10, ombra leggera, largo fino 
 
 ### 2. Stile: "Che stile vuoi?"
 
-- Tasselli 2×2 (come i dispositivi di CMW), ognuno con un adesivo d'esempio generato una volta e messo in
-  `public/styles/`: **Meme** (il prompt di CMW), **Cartoon**, **Kawaii**, **Retrò**.
+- Tasselli 2×2 (come i dispositivi di CMW), ognuno con un adesivo d'esempio in `public/styles/` (per ora disegnati
+  in SVG; da sostituire con esempi generati davvero, stessi nomi di file): **Meme** (il prompt di CMW), **Cartoon**, **Kawaii**, **Retrò**.
 - "Meme" preselezionato con badge lime "consigliato" (stessa pillola del badge "questo").
 - Passo facoltativo: "Salta" come `.text` (= Meme). Vedi §11 se si preferisce toglierlo.
 - Continua → passo 3, e **la generazione parte da sola** (il tocco su Continua è il "Crea").
@@ -270,7 +270,7 @@ Ogni fase finisce con test verdi; un push su `main` è un deploy e si fa solo do
 | 1 | Core ✓ | copia di `sheet.ts` con test (`Pixels` in `pixels.ts`); `formats.ts`, `styles.ts`, `state.ts` con test | `npm test` verde |
 | 2 | Server ✓ | copia di handler/quota/prompt; tabella stili; `x-remaining`; Turnstile | test api verdi; `npx wrangler dev` risponde con chiave finta |
 | 3 | Guscio ✓ | `App.svelte`, header, barra a 4 tacche, `{#key step}`, `state.svelte.ts`, IndexedDB, anteprima `Sheet` | si naviga tra 4 schermate vuote, si ricarica e si resta al passo giusto |
-| 4 | Foto + Stile | Dropzone, miniature, incolla, preparazione, errori; tasselli stile con esempi | foto salvate e ritrovate dopo la ricarica |
+| 4 | Foto + Stile ✓ | Dropzone, miniature, incolla, preparazione, errori; tasselli stile con esempi | foto salvate e ritrovate dopo la ricarica |
 | 5 | Adesivi | richiesta, attesa con cerchio, annulla, errori, ritaglio nel worker, griglia con toggle, vista grande, "Rifalli" | con il foglio di prova escono 9 adesivi selezionabili |
 | 6 | Download | `export.ts` (PNG, WebP 512 ≤ 100 KB, Telegram, ZIP, foglio), `navigator.share`, toast, parola kinetic, donazioni, "Cancella tutto" | test Playwright sui file veri verdi |
 | 7 | Rifinitura | movimento (curve del manuale), reduced-motion, accessibilità (§10 del manuale), testi, favicon, pagina privacy | controllo da tastiera e su telefono vero |

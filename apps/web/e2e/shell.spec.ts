@@ -38,6 +38,8 @@ async function seed(page: Page, what: { photos?: number; stickers?: number }) {
 }
 
 const heading = (page: Page, name: string) => page.getByRole('heading', { name });
+/** the app has read its files and saved its own state: a save written by hand after this is not overwritten */
+const ready = (page: Page) => page.getByRole('button', { name: 'Crea' }).waitFor();
 const next = (page: Page) => page.getByRole('button', { name: 'Continua' });
 
 test('without photos the path stops at the first step', async ({ page }) => {
@@ -65,7 +67,7 @@ test('with photos: the sheet shows them, and a reload stays on the same step', a
   await page.reload();
   await expect(heading(page, 'Che stile vuoi?')).toBeVisible();
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
-  await next(page).click();
+  await page.getByRole('button', { name: 'Crea gli adesivi' }).click();
   await expect(heading(page, 'I tuoi adesivi')).toBeVisible();
   // no stickers yet: the download step cannot open
   await expect(next(page)).toBeDisabled();
@@ -73,6 +75,7 @@ test('with photos: the sheet shows them, and a reload stays on the same step', a
 
 test('with stickers: "Riprendi" opens them, and the last step survives a reload', async ({ page }) => {
   await page.goto('/');
+  await ready(page);
   await seed(page, { photos: 1, stickers: 9 });
   await page.evaluate(() => localStorage.setItem('fsg-state', JSON.stringify({ v: 1, intro: true, step: 0, selected: ['s0', 's1', 's2'] })));
   await page.reload();
@@ -93,6 +96,7 @@ test('with stickers: "Riprendi" opens them, and the last step survives a reload'
 
 test('a save pointing past what is in the browser, or a broken one, never opens an empty screen', async ({ page }) => {
   await page.goto('/');
+  await ready(page);
   await page.evaluate(() => localStorage.setItem('fsg-state', JSON.stringify({ v: 1, intro: false, step: 3 })));
   await page.reload();
   await expect(heading(page, 'Quali foto usiamo?')).toBeVisible();

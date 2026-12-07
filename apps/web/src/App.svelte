@@ -6,6 +6,8 @@
   import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
   import Intro from './steps/Intro.svelte';
+  import Photos from './steps/Photos.svelte';
+  import Style from './steps/Style.svelte';
   import Step from './steps/Step.svelte';
 
   /** one question per screen */
@@ -54,7 +56,11 @@
 <main>
   {#key app.step}
     <div class="card">
-      <Step title={TITLES[app.step]} canNext={app.step < STEPS.length - 1 && canReach(app.step + 1, progress())} onnext={() => go(app.step + 1)} />
+      {#if app.step === 0}<Photos />
+      {:else if app.step === 1}<Style />
+      {:else}
+        <Step title={TITLES[app.step]} canNext={app.step < STEPS.length - 1 && canReach(app.step + 1, progress())} onnext={() => go(app.step + 1)} />
+      {/if}
     </div>
   {/key}
 </main>

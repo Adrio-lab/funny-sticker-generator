@@ -7,7 +7,7 @@
   import { files } from './files.svelte';
   import { app } from './state.svelte';
 
-  type Cell = { key: string; src: string | null; kind: 'empty' | 'photo' | 'sticker'; off?: boolean };
+  type Cell = { key: string; src: string | null; kind: 'empty' | 'photo' | 'sticker' | 'example'; off?: boolean };
 
   const cells = $derived.by((): Cell[] => {
     const { stickers, photos } = files;
@@ -23,6 +23,8 @@
     if (photos.length) {
       return Array.from({ length: 9 }, (_, i) => {
         const p = photos[i % photos.length];
+        // on the style step, the middle place shows what the chosen style looks like
+        if (i === 4 && app.step === 1 && !app.intro) return { key: `style-${app.style}`, src: `/styles/${app.style}.svg`, kind: 'example' };
         return { key: `${p.id}-${i}`, src: files.url(p.id, p.blob), kind: 'photo' };
       });
     }
@@ -55,7 +57,9 @@
   .empty { border: 2px dashed var(--hairline); }
   img { width: 100%; height: 100%; display: block; user-select: none; }
   .photo img { object-fit: cover; opacity: 0.55; }
-  .sticker { overflow: visible; }
+  .sticker, .example { overflow: visible; }
+  .example img { object-fit: contain; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.15)); }
+  .example { animation-name: peel; animation-delay: 0s; animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1); }
   .sticker img { object-fit: contain; transition: opacity 0.2s; }
   .sticker.off img { opacity: 0.3; }
   .sticker { animation-name: peel; animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1); }
