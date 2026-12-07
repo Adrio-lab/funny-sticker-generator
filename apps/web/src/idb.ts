@@ -16,9 +16,12 @@ export async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) =
   const db = await open();
   try {
     return await new Promise<T>((resolve, reject) => {
-      const req = fn(db.transaction(STORE, mode).objectStore(STORE));
-      req.onsuccess = () => resolve(req.result as T);
-      req.onerror = () => reject(req.error);
+      const tx = db.transaction(STORE, mode);
+      const req = fn(tx.objectStore(STORE));
+      // done only once the transaction is committed: a write that merely "succeeded" can still be lost
+      // if the page is closed or reloaded right after (seen with "Cancella tutto" + reload)
+      tx.oncomplete = () => resolve(req.result as T);
+      tx.onerror = tx.onabort = () => reject(tx.error ?? req.error);
     });
   } finally {
     db.close();
