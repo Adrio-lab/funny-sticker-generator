@@ -13,6 +13,8 @@ const MAX_SELECTED = 12;
 
 export interface Saved {
   v: typeof SAVE_VERSION;
+  /** still on the landing screen */
+  intro: boolean;
   /** 0..3, the step the visitor was on */
   step: number;
   style: StyleId;
@@ -22,7 +24,7 @@ export interface Saved {
   format: ExportFormat | null;
 }
 
-export const DEFAULT_SAVED: Readonly<Saved> = { v: SAVE_VERSION, step: 0, style: DEFAULT_STYLE, selected: [], format: null };
+export const DEFAULT_SAVED: Readonly<Saved> = { v: SAVE_VERSION, intro: true, step: 0, style: DEFAULT_STYLE, selected: [], format: null };
 
 const isId = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 64;
 
@@ -31,6 +33,7 @@ export function loadSaved(raw: unknown): Saved {
   const o = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   return {
     v: SAVE_VERSION,
+    intro: typeof o.intro === 'boolean' ? o.intro : DEFAULT_SAVED.intro,
     step: typeof o.step === 'number' ? clampStep(o.step) : DEFAULT_SAVED.step,
     style: styleOf(o.style),
     selected: Array.isArray(o.selected) ? [...new Set(o.selected.filter(isId))].slice(0, MAX_SELECTED) : [],

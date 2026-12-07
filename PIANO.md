@@ -269,7 +269,7 @@ Ogni fase finisce con test verdi; un push su `main` è un deploy e si fa solo do
 | 0 | Scheletro ✓ | monorepo (workspaces), Svelte 5 + Vite + TS, Vitest, `app.css` e token, font, `Icon`, `BooLogo`, `wrangler.jsonc`, CI, `README`, `LICENSE` | `npm run dev` mostra la card vuota con lo stile di CMW; CI verde |
 | 1 | Core ✓ | copia di `sheet.ts` con test (`Pixels` in `pixels.ts`); `formats.ts`, `styles.ts`, `state.ts` con test | `npm test` verde |
 | 2 | Server ✓ | copia di handler/quota/prompt; tabella stili; `x-remaining`; Turnstile | test api verdi; `npx wrangler dev` risponde con chiave finta |
-| 3 | Guscio | `App.svelte`, header, barra a 4 tacche, `{#key step}`, `state.svelte.ts`, IndexedDB, anteprima `Sheet` | si naviga tra 4 schermate vuote, si ricarica e si resta al passo giusto |
+| 3 | Guscio ✓ | `App.svelte`, header, barra a 4 tacche, `{#key step}`, `state.svelte.ts`, IndexedDB, anteprima `Sheet` | si naviga tra 4 schermate vuote, si ricarica e si resta al passo giusto |
 | 4 | Foto + Stile | Dropzone, miniature, incolla, preparazione, errori; tasselli stile con esempi | foto salvate e ritrovate dopo la ricarica |
 | 5 | Adesivi | richiesta, attesa con cerchio, annulla, errori, ritaglio nel worker, griglia con toggle, vista grande, "Rifalli" | con il foglio di prova escono 9 adesivi selezionabili |
 | 6 | Download | `export.ts` (PNG, WebP 512 ≤ 100 KB, Telegram, ZIP, foglio), `navigator.share`, toast, parola kinetic, donazioni, "Cancella tutto" | test Playwright sui file veri verdi |

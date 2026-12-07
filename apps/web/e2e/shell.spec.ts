@@ -1,21 +1,104 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
-test('landing screen, then the four steps with the same Continua', async ({ page }) => {
+/** Puts files in the app's IndexedDB store, as the app itself would after an upload or a sheet. */
+async function seed(page: Page, what: { photos?: number; stickers?: number }) {
+  await page.evaluate(async ({ photos = 0, stickers = 0 }) => {
+    const square = async (hue: number) => {
+      const c = new OffscreenCanvas(64, 64);
+      const g = c.getContext('2d')!;
+      g.fillStyle = `hsl(${hue} 70% 50%)`;
+      g.fillRect(8, 8, 48, 48);
+      return c.convertToBlob({ type: 'image/png' });
+    };
+    const db = await new Promise<IDBDatabase>((ok, ko) => {
+      const r = indexedDB.open('fsg', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('files');
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => ko(r.error);
+    });
+    const put = (key: string, value: unknown) =>
+      new Promise<void>((ok, ko) => {
+        const r = db.transaction('files', 'readwrite').objectStore('files').put(value, key);
+        r.onsuccess = () => ok();
+        r.onerror = () => ko(r.error);
+      });
+    if (photos) {
+      const list = [];
+      for (let i = 0; i < photos; i++) list.push({ id: `p${i}`, name: `foto-${i}.png`, blob: await square(i * 60) });
+      await put('photos', list);
+    }
+    if (stickers) {
+      const list = [];
+      for (let i = 0; i < stickers; i++) list.push({ id: `s${i}`, png: await square(i * 40), width: 64, height: 64 });
+      await put('sheet', await square(0));
+      await put('stickers', list);
+    }
+    db.close();
+  }, what);
+}
+
+const heading = (page: Page, name: string) => page.getByRole('heading', { name });
+const next = (page: Page) => page.getByRole('button', { name: 'Continua' });
+
+test('without photos the path stops at the first step', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Adesivi dalle tue foto' })).toBeVisible();
+  await expect(heading(page, 'Adesivi dalle tue foto')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Riprendi i tuoi adesivi' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Crea' }).click();
-
-  const bar = page.getByRole('progressbar');
-  const titles = ['Quali foto usiamo?', 'Che stile vuoi?', 'I tuoi adesivi', 'Pronti'];
-  for (const [i, title] of titles.entries()) {
-    await expect(page.getByRole('heading', { name: title })).toBeVisible();
-    await expect(bar).toHaveAttribute('aria-valuenow', String(i + 1));
-    if (i < titles.length - 1) await page.getByRole('button', { name: 'Continua' }).click();
-  }
-
-  // back walks the path in reverse and returns to the landing screen
-  for (let i = 0; i < titles.length; i++) await page.getByRole('button', { name: 'Indietro' }).click();
+  await expect(heading(page, 'Quali foto usiamo?')).toBeVisible();
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
+  await expect(next(page)).toBeDisabled();
+  await expect(page.getByRole('img', { name: 'Il foglio di adesivi, ancora vuoto' })).toBeVisible();
+  await page.getByRole('button', { name: 'Indietro' }).click();
   await expect(page.getByRole('button', { name: 'Crea' })).toBeVisible();
+});
+
+test('with photos: the sheet shows them, and a reload stays on the same step', async ({ page }) => {
+  await page.goto('/');
+  await seed(page, { photos: 2 });
+  await page.reload();
+  await page.getByRole('button', { name: 'Crea' }).click();
+  const sheet = page.getByRole('img', { name: 'Le tue foto, da cui nasceranno gli adesivi' });
+  await expect(sheet.locator('img')).toHaveCount(9);
+  await next(page).click();
+  await expect(heading(page, 'Che stile vuoi?')).toBeVisible();
+  await page.reload();
+  await expect(heading(page, 'Che stile vuoi?')).toBeVisible();
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
+  await next(page).click();
+  await expect(heading(page, 'I tuoi adesivi')).toBeVisible();
+  // no stickers yet: the download step cannot open
+  await expect(next(page)).toBeDisabled();
+});
+
+test('with stickers: "Riprendi" opens them, and the last step survives a reload', async ({ page }) => {
+  await page.goto('/');
+  await seed(page, { photos: 1, stickers: 9 });
+  await page.evaluate(() => localStorage.setItem('fsg-state', JSON.stringify({ v: 1, intro: true, step: 0, selected: ['s0', 's1', 's2'] })));
+  await page.reload();
+  await page.getByRole('button', { name: 'Riprendi i tuoi adesivi' }).click();
+  await expect(heading(page, 'I tuoi adesivi')).toBeVisible();
+  const sheet = page.getByRole('img', { name: 'Il foglio con i tuoi adesivi' });
+  await expect(sheet.locator('img')).toHaveCount(9);
+  // the stickers not chosen are faded
+  await expect(sheet.locator('.sticker.off')).toHaveCount(6);
+  await next(page).click();
+  await expect(heading(page, 'Pronti')).toBeVisible();
+  await page.reload();
+  await expect(heading(page, 'Pronti')).toBeVisible();
+  // back walks the path in reverse and returns to the landing screen
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Indietro' }).click();
+  await expect(page.getByRole('button', { name: 'Crea' })).toBeVisible();
+});
+
+test('a save pointing past what is in the browser, or a broken one, never opens an empty screen', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('fsg-state', JSON.stringify({ v: 1, intro: false, step: 3 })));
+  await page.reload();
+  await expect(heading(page, 'Quali foto usiamo?')).toBeVisible();
+  await page.evaluate(() => localStorage.setItem('fsg-state', '{rotto'));
+  await page.reload();
+  await expect(heading(page, 'Adesivi dalle tue foto')).toBeVisible();
 });
 
 test('the interface uses the shared design tokens', async ({ page }) => {

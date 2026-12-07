@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { app, go, STEPS } from './state.svelte';
+  import { canReach } from '@fsg/core';
+  import { onMount } from 'svelte';
+  import { files } from './files.svelte';
+  import { app, boot, go, progress, save, STEPS } from './state.svelte';
   import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
   import Intro from './steps/Intro.svelte';
@@ -13,10 +16,28 @@
     if (app.step > 0) go(app.step - 1);
     else app.intro = true;
   }
+
+  /** "Riprendi i tuoi adesivi": straight to the stickers */
+  function resume() {
+    app.intro = false;
+    go(2);
+  }
+
+  // every change is kept in this browser (only once the files are read, so a reload does not overwrite the save)
+  $effect(() => {
+    void [app.intro, app.step, app.style, app.selected.length, app.selected.join(), app.format];
+    if (app.ready) save();
+  });
+
+  onMount(() => {
+    boot();
+  });
 </script>
 
-{#if app.intro}
-  <Intro oncreate={() => { app.intro = false; go(0); }} />
+{#if !app.ready}
+  <!-- the files are being read: a blank page for a moment, never the wrong step -->
+{:else if app.intro}
+  <Intro oncreate={() => { app.intro = false; go(0); }} onresume={files.stickers.length ? resume : undefined} />
 {:else}
 <header>
   <button class="back" onclick={back} aria-label="Indietro">
@@ -33,7 +54,7 @@
 <main>
   {#key app.step}
     <div class="card">
-      <Step title={TITLES[app.step]} last={app.step === STEPS.length - 1} onnext={() => go(app.step + 1)} />
+      <Step title={TITLES[app.step]} canNext={app.step < STEPS.length - 1 && canReach(app.step + 1, progress())} onnext={() => go(app.step + 1)} />
     </div>
   {/key}
 </main>

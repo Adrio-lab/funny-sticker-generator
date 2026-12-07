@@ -7,13 +7,13 @@ describe('loadSaved', () => {
   });
 
   it('keeps a good save as it is', () => {
-    const good = { v: 1, step: 2, style: 'kawaii', selected: ['a', 'b'], format: 'whatsapp' };
+    const good = { v: 1, intro: false, step: 2, style: 'kawaii', selected: ['a', 'b'], format: 'whatsapp' };
     expect(loadSaved(good)).toEqual(good);
   });
 
   it('drops unknown fields and fixes wrong ones one by one', () => {
-    expect(loadSaved({ step: 7, style: 'gotico', selected: ['a', 3, '', 'a', 'b'], format: 'gif', extra: true })).toEqual({
-      v: 1, step: 3, style: 'meme', selected: ['a', 'b'], format: null,
+    expect(loadSaved({ intro: 'no', step: 7, style: 'gotico', selected: ['a', 3, '', 'a', 'b'], format: 'gif', extra: true })).toEqual({
+      v: 1, intro: true, step: 3, style: 'meme', selected: ['a', 'b'], format: null,
     });
   });
 
