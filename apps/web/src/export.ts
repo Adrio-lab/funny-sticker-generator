@@ -88,16 +88,25 @@ export function download(file: File) {
 export const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export const isPhone = () => isIos() || /Android|Mobi/i.test(navigator.userAgent);
 
-/** On a phone, the share sheet when it takes these files; null elsewhere. */
+/** On a phone, the share sheet when it takes these files; false elsewhere. */
 export const canShareFiles = (list: File[]) => isPhone() && list.length > 0 && !!navigator.canShare?.({ files: list });
 
-/** true: shared; false: the visitor closed the sheet. Other failures throw (the caller falls back to a download). */
-export async function shareFiles(list: File[]): Promise<boolean> {
+/** The chosen stickers exactly as cut (transparent PNG): ready at once, no drawing needed. */
+export const originalFiles = (all: Sticker[], chosen: Set<string>): File[] =>
+  all.flatMap((s, i) => (chosen.has(s.id) ? [new File([s.png], stickerFileName(i, 'original'), { type: 'image/png' })] : []));
+
+/**
+ * 'shared' | 'closed' (the visitor closed the sheet) | 'again' (the browser wants a fresh tap: Safari refuses a share
+ * that comes too long after the tap). Other failures throw, and the caller falls back to a download.
+ */
+export async function shareFiles(list: File[]): Promise<'shared' | 'closed' | 'again'> {
   try {
     await navigator.share({ files: list });
-    return true;
+    return 'shared';
   } catch (e) {
-    if ((e as Error)?.name === 'AbortError') return false;
+    const name = (e as Error)?.name;
+    if (name === 'AbortError') return 'closed';
+    if (name === 'NotAllowedError') return 'again';
     throw e;
   }
 }

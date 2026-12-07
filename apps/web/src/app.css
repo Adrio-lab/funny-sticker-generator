@@ -19,7 +19,12 @@
   font-family: var(--sans);
   font-feature-settings: 'kern';
 }
-body { margin: 0; background: var(--surface-soft); color: var(--ink); min-height: 100vh; }
+body {
+  margin: 0; background: var(--surface-soft); color: var(--ink); min-height: 100vh;
+  /* phones: keep clear of the notch and the home bar */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
+}
 
 /* shared pieces used by every step */
 h1 { font-size: 28px; font-weight: 540; line-height: 1.2; letter-spacing: -0.4px; margin: 0; }
@@ -41,7 +46,7 @@ input[type='color'] { width: 52px; height: 52px; border: 1px solid var(--hairlin
 input[type='range'] { width: 100%; accent-color: var(--ink); }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-button { font: inherit; font-size: 16px; font-weight: 480; line-height: 1.4; border-radius: 50px; cursor: pointer; border: none; color: inherit; }
+button { touch-action: manipulation; font: inherit; font-size: 16px; font-weight: 480; line-height: 1.4; border-radius: 50px; cursor: pointer; border: none; color: inherit; }
 button:active:not(:disabled) { transform: scale(0.98); }
 button:disabled { opacity: 0.4; cursor: not-allowed; }
 .primary { background: var(--ink); color: var(--canvas); padding: 14px 22px; min-height: 52px; font-size: 17px; }
@@ -65,5 +70,16 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 
 @media (max-width: 480px) {
   h1 { font-size: 24px; }
+}
+
+/* reduced motion, everywhere: the components switch their own animations off; this also stops the
+   transitions and anything a component forgot, leaving every element in its final place */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* fingers: text buttons get a 44 px tall target without looking bigger */
+@media (pointer: coarse) {
+  .text { padding: 11px 0; }
 }
 

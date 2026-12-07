@@ -148,25 +148,115 @@ test('Cancella tutto asks first, then leaves nothing behind', async ({ page }) =
   await expect(page.getByRole('button', { name: 'Trascina o tocca' })).toBeVisible();
 });
 
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+const ANDROID = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+
+/** A share sheet that records what it was given. `refuseFirst`: like Safari when the tap is too old. */
+async function fakeShare(page: Page, o: { refuseFirst?: boolean; canShare?: boolean } = {}) {
+  await page.addInitScript((o) => {
+    const w = window as unknown as { shared: string[][]; refused: number };
+    w.shared = [];
+    w.refused = o.refuseFirst ? 1 : 0;
+    Object.defineProperty(navigator, 'canShare', { value: () => o.canShare !== false });
+    Object.defineProperty(navigator, 'share', {
+      value: async (d: { files: File[] }) => {
+        if (w.refused > 0) {
+          w.refused--;
+          throw new DOMException('Too late after the tap', 'NotAllowedError');
+        }
+        w.shared.push(d.files.map((f) => `${f.name}:${f.type}`));
+      },
+    });
+  }, o);
+}
+const shared = (page: Page) => page.evaluate(() => (window as unknown as { shared: string[][] }).shared);
+
 test.describe('on an iPhone', () => {
-  test.use({
-    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
-    viewport: { width: 390, height: 844 },
+  test.use({ userAgent: IPHONE, viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('"Salva nelle Foto" comes first and sends the transparent PNGs to the share sheet', async ({ page }) => {
+    await fakeShare(page);
+    await toDone(page, [2, 4, 6]);
+    const save = page.getByRole('button', { name: 'Salva nelle Foto' });
+    await expect(save).toBeVisible();
+    await expect(page.getByText('3 adesivi · PNG trasparenti')).toBeVisible();
+    await expect(page.getByText('Nel menu che si apre scegli “Salva 3 immagini”.')).toBeVisible();
+    // it is the first action of the card, above everything else
+    const order = await page.locator('.card button').evaluateAll((bs) => bs.map((b) => b.textContent?.trim()));
+    expect(order[0]).toBe('Salva nelle Foto');
+    await save.click();
+    await expect(page.getByRole('status')).toContainText('Salvati nelle Foto');
+    expect(await shared(page)).toEqual([['adesivo-02.png:image/png', 'adesivo-04.png:image/png', 'adesivo-06.png:image/png']]);
   });
 
-  test('WhatsApp is suggested and "Salva nelle Foto" hands the files to the share sheet', async ({ page }) => {
-    await page.addInitScript(() => {
-      const w = window as unknown as { shared: string[] };
-      w.shared = [];
-      Object.defineProperty(navigator, 'canShare', { value: () => true });
-      Object.defineProperty(navigator, 'share', { value: async (d: { files: File[] }) => { w.shared = d.files.map((f) => `${f.name}:${f.type}`); } });
-    });
-    await toDone(page, [2, 4, 6]);
-    await expect(page.getByRole('radio', { name: 'WhatsApp' })).toBeChecked();
+  test('for the chats: WhatsApp first, files drawn ahead and shared', async ({ page }) => {
+    await fakeShare(page);
+    await toDone(page);
+    const chat = page.getByRole('region', { name: 'Per le app di chat' });
+    await expect(chat.getByRole('radio', { name: 'WhatsApp' })).toBeChecked();
+    await expect(chat.getByRole('radio', { name: 'Originale' })).toHaveCount(0);
+    await chat.getByRole('button', { name: 'Condividi per WhatsApp' }).click();
+    await expect.poll(() => shared(page)).toHaveLength(1);
+    const list = (await shared(page))[0];
+    expect(list).toHaveLength(9);
+    for (const f of list) expect(f).toMatch(/^adesivo-0\d\.webp:image\/webp$/);
+    await chat.getByRole('radio', { name: 'Telegram' }).check({ force: true });
+    await chat.getByRole('button', { name: 'Condividi per Telegram' }).click();
+    await expect.poll(() => shared(page)).toHaveLength(2);
+    expect((await shared(page))[1][0]).toBe('adesivo-01.png:image/png');
+  });
+
+  test('when Safari wants a fresh tap, the button says so and the second tap saves', async ({ page }) => {
+    await fakeShare(page, { refuseFirst: true });
+    await toDone(page);
     await page.getByRole('button', { name: 'Salva nelle Foto' }).click();
+    await page.getByRole('button', { name: 'Tocca di nuovo per salvare' }).click();
     await expect(page.getByRole('status')).toContainText('Salvati nelle Foto');
-    expect(await page.evaluate(() => (window as unknown as { shared: string[] }).shared)).toEqual([
-      'adesivo-02.webp:image/webp', 'adesivo-04.webp:image/webp', 'adesivo-06.webp:image/webp',
-    ]);
+    expect(await shared(page)).toHaveLength(1);
+    // nothing was downloaded instead
+  });
+
+  test('the big view saves one sticker to Photos, and tells about the long press', async ({ page }) => {
+    await fakeShare(page);
+    await toDone(page);
+    await page.getByRole('button', { name: 'Indietro' }).click();
+    await page.getByRole('button', { name: 'Guarda l’adesivo 3 in grande' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Adesivo in grande' });
+    await expect(dialog.getByText('tenere premuto')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Salva nelle Foto' }).click();
+    await expect(page.getByRole('status')).toContainText('Salvato nelle Foto');
+    expect(await shared(page)).toEqual([['adesivo-03.png:image/png']]);
+  });
+
+  test('a phone that cannot share files gets the ZIP', async ({ page }) => {
+    await fakeShare(page, { canShare: false });
+    await toDone(page, [1, 2]);
+    const { name } = await downloaded(page, () => page.getByRole('button', { name: 'Salva nelle Foto' }).click());
+    expect(name).toBe(today());
+  });
+});
+
+test.describe('on Android', () => {
+  test.use({ userAgent: ANDROID, viewport: { width: 412, height: 915 }, hasTouch: true });
+
+  test('"Salva nella Galleria", without the iPhone hint', async ({ page }) => {
+    await fakeShare(page);
+    await toDone(page, [1]);
+    await page.getByRole('button', { name: 'Salva nella Galleria' }).click();
+    await expect(page.getByRole('status')).toContainText('Salvati nella Galleria');
+    await expect(page.getByText('Nel menu che si apre')).toHaveCount(0);
+    expect(await shared(page)).toEqual([['adesivo-01.png:image/png']]);
+  });
+});
+
+test.describe('on a small iPhone (375 × 667)', () => {
+  test.use({ userAgent: IPHONE, viewport: { width: 375, height: 667 }, hasTouch: true });
+
+  test('"Salva nelle Foto" is on the first screen, no scrolling needed', async ({ page }) => {
+    await fakeShare(page);
+    await toDone(page);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const save = page.getByRole('button', { name: 'Salva nelle Foto' });
+    await expect(save).toBeInViewport({ ratio: 1 });
   });
 });

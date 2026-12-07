@@ -32,6 +32,20 @@
   onMount(() => {
     boot();
   });
+
+  /** a new step: its question gets the focus, so a screen reader starts reading there */
+  let firstCard = true;
+  function focusTitle(node: HTMLElement) {
+    // not on the first screen after a page load: nothing has happened yet to move the focus for
+    if (firstCard) {
+      firstCard = false;
+      return;
+    }
+    const h = node.querySelector('h1');
+    if (!h) return;
+    h.setAttribute('tabindex', '-1');
+    h.focus({ preventScroll: true });
+  }
 </script>
 
 {#if !app.ready}
@@ -53,7 +67,7 @@
 
 <main>
   {#key app.step}
-    <div class="card">
+    <div class="card" use:focusTitle>
       {#if app.step === 0}<Photos />
       {:else if app.step === 1}<Style />
       {:else if app.step === 2}<Result />
@@ -80,6 +94,7 @@
   }
   .progress span.done::after { transform: scaleX(1); }
   main { display: grid; justify-items: center; padding: 24px 16px 48px; }
+  .card :global(h1:focus) { outline: none; }
   .card {
     width: min(100%, 460px); box-sizing: border-box; background: var(--canvas); border-radius: 24px; padding: clamp(20px, 5vw, 28px);
     display: grid; gap: 16px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);

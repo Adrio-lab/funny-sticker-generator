@@ -1,6 +1,7 @@
 <script lang="ts">
   /** Landing screen: the logo, three made-up stickers (two behind, Boo in front), one button. */
   import BooLogo from '../BooLogo.svelte';
+  import Privacy from '../Privacy.svelte';
 
   let { oncreate, onresume }: { oncreate: () => void; onresume?: () => void } = $props();
 
@@ -38,12 +39,14 @@
   <p class="sub">Carica fino a 5 foto, ne escono 9 adesivi. Gratis.</p>
   <button class="next create" onclick={oncreate}>Crea</button>
   {#if onresume}<button class="text resume" onclick={onresume}>Riprendi i tuoi adesivi</button>{/if}
+  <div class="foot"><Privacy /></div>
 </section>
 
 <style>
   .intro {
-    min-height: 100vh; min-height: 100dvh; box-sizing: border-box; display: grid;
-    grid-template-rows: 1fr auto auto auto auto auto; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 20px; padding: 24px 0 20px; overflow: hidden;
+    min-height: calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); box-sizing: border-box; display: grid;
+    grid-template-rows: 1fr auto auto auto auto auto auto; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 20px; padding: 24px 0 20px; overflow: hidden;
   }
   /* the logo sits a little above the centre of its space */
   .brand { align-self: center; margin-top: -6vh; animation: in 0.9s 0.05s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
@@ -70,6 +73,7 @@
   /* same width as "Continua" inside the step card, so every next button is the same button */
   .create { width: calc(min(100% - 32px, 460px) - 2 * clamp(20px, 5vw, 28px)); animation: in 0.8s 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 
+  .foot { margin-top: -6px; animation: fade 1s 0.9s ease both; }
   .resume { justify-self: center; margin-top: -8px; animation: in 0.8s 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 
   @keyframes float { 50% { translate: 0 -4px; } }
@@ -78,6 +82,6 @@
   @keyframes in { from { opacity: 0; transform: translateY(16px); } }
   @keyframes fade { from { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) {
-    .sticker, .sticker::before, .brand, .stage, h1, .sub, .create, .resume { animation: none; }
+    .sticker, .sticker::before, .brand, .stage, h1, .sub, .create, .resume, .foot { animation: none; }
   }
 </style>

@@ -72,6 +72,8 @@
   }
   @keyframes land { from { transform: translateY(-18px) scale(0.97); } }
   @keyframes sweep { to { transform: translateX(100%); } }
+  /* short phone screens (iPhone SE and the like): a smaller sheet keeps the main button above the fold */
+  @media (max-height: 740px) { .sheet { width: min(100% - 32px, 270px); gap: 8px; padding: 10px; } }
   @keyframes in { from { opacity: 0; transform: scale(0.9); } }
   @keyframes peel { from { opacity: 0; transform: scale(0.3) rotate(-25deg); } }
   @media (prefers-reduced-motion: reduce) { span, .land { animation: none; } .land::after { display: none; } }

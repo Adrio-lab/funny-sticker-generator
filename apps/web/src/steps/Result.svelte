@@ -6,7 +6,9 @@
   import { files, type Sticker } from '../files.svelte';
   import Icon from '../Icon.svelte';
   import { maker } from '../maker.svelte';
+  import { canShareFiles, download, isIos, isPhone, shareFiles } from '../export';
   import { app, go } from '../state.svelte';
+  import { toast } from '../toaster.svelte';
 
   const stickers = $derived(files.stickers);
   const chosen = $derived(new Set(app.selected));
@@ -47,11 +49,24 @@
     open = s;
     dialog.showModal();
   }
-  function downloadOne(s: Sticker) {
-    const a = document.createElement('a');
-    a.href = files.url(s.id, s.png);
-    a.download = `adesivo-${String(stickers.findIndex((x) => x.id === s.id) + 1).padStart(2, '0')}.png`;
-    a.click();
+  const phone = isPhone();
+  const ios = isIos();
+  let tapAgain = $state(false);
+  /** one sticker: to Photos on a phone (share sheet, within the tap), downloaded elsewhere */
+  async function saveOne(s: Sticker) {
+    const file = new File([s.png], `adesivo-${String(stickers.findIndex((x) => x.id === s.id) + 1).padStart(2, '0')}.png`, { type: 'image/png' });
+    if (canShareFiles([file])) {
+      try {
+        const r = await shareFiles([file]);
+        tapAgain = r === 'again';
+        if (r === 'shared') toast.show(ios ? 'Salvato nelle Foto' : 'Salvato nella Galleria');
+        return;
+      } catch {
+        /* refused: a download instead */
+      }
+    }
+    download(file);
+    toast.show('Adesivo scaricato', 'download');
   }
 
   const count = (n: number) => (n === 1 ? '1 adesivo scelto' : `${n} adesivi scelti`);
@@ -117,11 +132,15 @@
   </div>
 {/if}
 
-<dialog bind:this={dialog} onclose={() => (open = null)} onclick={(e) => e.target === dialog && dialog.close()} aria-label="Adesivo in grande">
+<dialog bind:this={dialog} onclose={() => { open = null; tapAgain = false; }} onclick={(e) => e.target === dialog && dialog.close()} aria-label="Adesivo in grande">
   {#if open}
     <div class="checker"><img src={files.url(open.id, open.png)} alt="Adesivo" /></div>
+    {#if ios}<p class="small center">Puoi anche tenere premuto l’adesivo e scegliere “Aggiungi a Foto”.</p>{/if}
     <div class="row">
-      <button class="primary grow" onclick={() => open && downloadOne(open)}><Icon name="download" size={18} /> Scarica questo</button>
+      <button class="primary grow" onclick={() => open && saveOne(open)}>
+        <Icon name={phone ? 'photo' : 'download'} size={18} />
+        {tapAgain ? 'Tocca di nuovo' : phone ? (ios ? 'Salva nelle Foto' : 'Salva nella Galleria') : 'Scarica questo'}
+      </button>
       <button class="ghost" onclick={() => dialog.close()} aria-label="Chiudi"><Icon name="close" size={18} /></button>
     </div>
   {/if}
@@ -161,8 +180,9 @@
     position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 9999px; display: grid; place-items: center;
     background: var(--ink); color: var(--canvas); pointer-events: none; animation: snap 0.25s cubic-bezier(0.3, 1.5, 0.5, 1) both;
   }
+  /* 40 px: big enough for a finger */
   .lens {
-    position: absolute; left: 4px; bottom: 4px; width: 30px; height: 30px; padding: 0; display: grid; place-items: center;
+    position: absolute; left: 0; bottom: 0; width: 40px; height: 40px; padding: 0; display: grid; place-items: center;
     background: transparent; color: var(--muted); border-radius: 9999px; transition: background 0.2s, color 0.2s;
   }
   .lens:hover { background: var(--canvas); color: var(--ink); }

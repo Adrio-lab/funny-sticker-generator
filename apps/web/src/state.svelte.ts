@@ -50,5 +50,6 @@ export async function boot() {
 /** Moves to a step, never past what can be shown. */
 export const go = (to: number) => {
   app.step = reachableStep(to, progress());
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
 };

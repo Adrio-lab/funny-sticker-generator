@@ -20,7 +20,7 @@
 
 <style>
   .toast {
-    position: fixed; left: 50%; bottom: 24px; translate: -50% 0; z-index: 10; display: flex; align-items: center; gap: 10px;
+    position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); translate: -50% 0; z-index: 10; display: flex; align-items: center; gap: 10px;
     padding: 14px 22px; border-radius: 9999px; background: var(--success); color: #fff; font-size: 16px; font-weight: 540; white-space: nowrap;
     animation: toast 2.6s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
   }

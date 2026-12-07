@@ -134,6 +134,13 @@ Tre stati nella stessa card:
 
 ### 4. Download: "Pronti"
 
+> **Deciso il 2026-12-07: si usa soprattutto dal telefono.** Sul telefono il primo pulsante è sempre
+> **"Salva nelle Foto"** (iPhone) / **"Salva nella Galleria"** (Android): manda i PNG trasparenti al menu di
+> condivisione subito, dentro il tocco (Safari rifiuta una condivisione che arriva tardi; se succede il pulsante
+> diventa "Tocca di nuovo per salvare"). WhatsApp e Telegram stanno sotto, nel riquadro "Per le chat", con i file
+> preparati in anticipo. Sul computer resta il segmento a tre formati con lo ZIP. La vista grande salva il singolo
+> adesivo nelle Foto. Il pulsante resta sopra la piega anche su 375 × 667.
+
 - Parola kinetic "Pronti" con cerchio lime e spunta, il foglio che "atterra".
 - **Segmento formato** (3 opzioni): **Originale** · **WhatsApp** · **Telegram** (vedi §4). Preselezione:
   WhatsApp se il dispositivo è un telefono, Originale altrimenti, con badge "questo".
@@ -273,7 +280,7 @@ Ogni fase finisce con test verdi; un push su `main` è un deploy e si fa solo do
 | 4 | Foto + Stile ✓ | Dropzone, miniature, incolla, preparazione, errori; tasselli stile con esempi | foto salvate e ritrovate dopo la ricarica |
 | 5 | Adesivi ✓ | richiesta, attesa con cerchio, annulla, errori, ritaglio nel worker, griglia con toggle, vista grande, "Rifalli" | con il foglio di prova escono 9 adesivi selezionabili |
 | 6 | Download ✓ | `export.ts` (PNG, WebP 512 ≤ 100 KB, Telegram, ZIP, foglio), `navigator.share`, toast, parola kinetic, donazioni, "Cancella tutto" | test Playwright sui file veri verdi |
-| 7 | Rifinitura | movimento (curve del manuale), reduced-motion, accessibilità (§10 del manuale), testi, favicon, pagina privacy | controllo da tastiera e su telefono vero |
+| 7 | Rifinitura ✓ | movimento (curve del manuale), reduced-motion, accessibilità (§10 del manuale), testi, favicon, pagina privacy | controllo da tastiera e su telefono vero |
 | 8 | Pubblicazione | Cloudflare Workers Builds, segreti, tetti, tetto di spesa OpenAI, Turnstile; generazione vera; prova WhatsApp/Telegram | sito online, `MANUALE.md` di questa app scritto |
 
 Le fasi 1 e 2 sono indipendenti fra loro e dalla 3; 4–6 vanno in ordine.
