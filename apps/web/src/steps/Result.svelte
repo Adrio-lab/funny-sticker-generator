@@ -202,10 +202,10 @@
   }
   dialog[open] { display: grid; gap: 16px; animation: zoom 0.35s cubic-bezier(0.3, 1.3, 0.5, 1) both; }
   dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
-  /* a faint checkerboard, to show the sticker's background is transparent */
+  /* a grey checkerboard: shows the background is transparent, and the white die-cut border stands out on it */
   .checker {
     border-radius: 16px; padding: 12px;
-    background: repeating-conic-gradient(var(--hairline-soft) 0 25%, var(--canvas) 0 50%) 0 0 / 20px 20px;
+    background: repeating-conic-gradient(#c9c9c5 0 25%, #b4b4af 0 50%) 0 0 / 20px 20px;
   }
   .checker img { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; animation: wobble 0.6s 0.1s ease-out both; }
   .row { display: flex; gap: 10px; }

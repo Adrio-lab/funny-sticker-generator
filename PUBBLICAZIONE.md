@@ -92,8 +92,8 @@ Apri l’indirizzo del sito in **Safari** sull’iPhone e controlla:
       con lo sfondo trasparente (in Foto si vede bianco o nero, è normale).
 - [ ] Se il pulsante dice **"Tocca di nuovo per salvare"**, il secondo tocco salva. Dimmelo comunque:
       vuol dire che la preparazione è stata lenta e posso migliorarla.
-- [ ] **Condividi per WhatsApp** apre il menu con i WebP.
-- [ ] Vista grande di un adesivo (la lente) → **Salva nelle Foto** salva quello solo.
+- [ ] **Condividi** apre il menu con i PNG: c'è Sticker Maker (o un'altra app per adesivi) nell'elenco?
+- [ ] Vista grande di un adesivo (la lente): attorno si vede la scacchiera grigia e il bordo bianco? **Salva nelle Foto** salva quello solo.
 - [ ] Condividi → **Aggiungi alla schermata Home**: l’icona è il fantasmino viola.
 
 Se qualcosa non va: uno screenshot e due parole bastano.

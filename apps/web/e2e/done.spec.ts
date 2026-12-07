@@ -59,7 +59,8 @@ const today = () => {
 
 test('Originale: a ZIP with the chosen stickers, numbered as on the sheet, untouched', async ({ page }) => {
   await toDone(page, [1, 3, 4, 5, 6, 7, 9]);
-  await expect(page.getByRole('radio', { name: 'Originale' })).toBeChecked();
+  // one black button, nothing to choose
+  await expect(page.getByRole('radio')).toHaveCount(0);
   const { name, bytes } = await downloaded(page, () => page.getByRole('button', { name: 'Scarica 7 adesivi' }).click());
   expect(name).toBe(today());
   const zip = unzipSync(new Uint8Array(bytes));
@@ -71,75 +72,42 @@ test('Originale: a ZIP with the chosen stickers, numbered as on the sheet, untou
   await expect(page.getByRole('status')).toContainText('Adesivi scaricati');
 });
 
-test('WhatsApp: WebP 512 × 512, under 100 KB, centred inside the 16 px margin', async ({ page }) => {
-  await toDone(page);
-  await page.getByRole('radio', { name: 'WhatsApp' }).check({ force: true });
-  await expect(page.getByText('WebP 512 × 512')).toBeVisible();
-  const { bytes } = await downloaded(page, () => page.getByRole('button', { name: 'Scarica 9 adesivi' }).click());
-  const zip = unzipSync(new Uint8Array(bytes));
-  const names = Object.keys(zip).sort();
-  expect(names).toHaveLength(9);
-  for (const n of names) {
-    expect(n).toMatch(/^adesivo-0\d\.webp$/);
-    const file = zip[n];
-    expect(file.byteLength).toBeLessThanOrEqual(100 * 1024);
-    expect(Buffer.from(file.subarray(8, 12)).toString('latin1')).toBe('WEBP');
-    const m = await measure(page, file, 'image/webp');
-    expect([m.width, m.height]).toEqual([512, 512]);
-    expect(m.corners).toEqual([0, 0, 0, 0]);
-    const [x0, y0, x1, y1] = m.box!;
-    expect(x0).toBeGreaterThanOrEqual(16);
-    expect(y0).toBeGreaterThanOrEqual(16);
-    expect(x1).toBeLessThanOrEqual(495);
-    expect(y1).toBeLessThanOrEqual(495);
-    // the disc fills the 480 px inside the margin (a pixel of anti-aliasing either way)
-    expect(x1 - x0 + 1).toBeGreaterThanOrEqual(470);
-  }
-  // the format is kept
-  await page.reload();
-  await expect(page.getByRole('radio', { name: 'WhatsApp' })).toBeChecked();
-});
-
-test('Telegram, one sticker: a PNG with the long side at 512', async ({ page }) => {
+test('on a computer there is no Condividi, and one sticker downloads as a PNG', async ({ page }) => {
+  await fakeShare(page);
   await toDone(page, [5]);
-  await page.getByRole('radio', { name: 'Telegram' }).check({ force: true });
+  await expect(page.getByRole('button', { name: 'Condividi' })).toHaveCount(0);
   const { name, bytes } = await downloaded(page, () => page.getByRole('button', { name: 'Scarica adesivo' }).click());
   expect(name).toBe('adesivo-05.png');
   const m = await measure(page, bytes, 'image/png');
-  expect(Math.max(m.width, m.height)).toBe(512);
   expect(m.corners).toEqual([0, 0, 0, 0]);
   await expect(page.getByRole('status')).toContainText('Adesivo scaricato');
 });
 
-test('the whole sheet, and a WhatsApp pack too small says so', async ({ page }) => {
+test('the whole sheet, from the small underlined link at the bottom', async ({ page }) => {
   await toDone(page, [1, 2]);
   const { name, bytes } = await downloaded(page, () => page.getByRole('button', { name: 'Scarica il foglio intero' }).click());
   expect(name).toBe('foglio-adesivi.png');
   const m = await measure(page, bytes, 'image/png');
   expect([m.width, m.height]).toEqual([1024, 1024]);
-  await page.getByRole('radio', { name: 'WhatsApp' }).check({ force: true });
-  await expect(page.getByText('WhatsApp vuole almeno 3 adesivi')).toBeVisible();
 });
 
-test('Copia link and the BTC address go to the clipboard, with a confirmation', async ({ page, context }) => {
+test('the BTC address goes to the clipboard, with a confirmation; PayPal is a link', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await toDone(page);
-  await page.getByRole('button', { name: 'Copia link' }).click();
-  await expect(page.getByRole('status')).toContainText('Link copiato');
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(page.url()).origin + '/');
+  await expect(page.getByRole('button', { name: 'Copia link' })).toHaveCount(0);
   await page.getByRole('button', { name: "Copia l'indirizzo Bitcoin per una donazione" }).click();
   await expect(page.getByRole('status')).toContainText('Indirizzo BTC copiato correttamente');
   await expect(page.getByRole('link', { name: 'Dona con PayPal' })).toHaveAttribute('href', /paypal\.me/);
 });
 
-test('Cancella tutto asks first, then leaves nothing behind', async ({ page }) => {
+test('Ricomincia asks first, then leaves nothing behind', async ({ page }) => {
   await toDone(page);
-  await page.getByRole('button', { name: 'Cancella tutto' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Cancella tutto' });
+  await page.getByRole('button', { name: 'Ricomincia' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Ricomincia' });
   await dialog.getByRole('button', { name: 'Annulla' }).click();
   await expect(page.getByRole('heading', { name: 'Pronti' })).toBeVisible();
-  await page.getByRole('button', { name: 'Cancella tutto' }).click();
-  await dialog.getByRole('button', { name: 'Cancella' }).click();
+  await page.getByRole('button', { name: 'Ricomincia' }).click();
+  await dialog.getByRole('button', { name: 'Ricomincia' }).click();
   await expect(page.getByRole('button', { name: 'Crea' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Crea' })).toBeVisible();
@@ -210,7 +178,6 @@ test.describe('on an iPhone', () => {
     await toDone(page, [2, 4, 6]);
     const save = page.getByRole('button', { name: 'Salva nelle Foto' });
     await expect(save).toBeVisible();
-    await expect(page.getByText('3 adesivi · PNG trasparenti')).toBeVisible();
     await expect(page.getByText('Nel menu che si apre scegli “Salva 3 immagini”.')).toBeVisible();
     // it is the first action of the card, above everything else
     const order = await page.locator('.card button').evaluateAll((bs) => bs.map((b) => b.textContent?.trim()));
@@ -220,21 +187,21 @@ test.describe('on an iPhone', () => {
     expect(await shared(page)).toEqual([['adesivo-02.png:image/png', 'adesivo-04.png:image/png', 'adesivo-06.png:image/png']]);
   });
 
-  test('for the chats: WhatsApp first, files drawn ahead and shared', async ({ page }) => {
+  test('Condividi, under Salva: the same transparent PNGs, and how to make a WhatsApp pack of them', async ({ page }) => {
     await fakeShare(page);
-    await toDone(page);
-    const chat = page.getByRole('region', { name: 'Per le app di chat' });
-    await expect(chat.getByRole('radio', { name: 'WhatsApp' })).toBeChecked();
-    await expect(chat.getByRole('radio', { name: 'Originale' })).toHaveCount(0);
-    await chat.getByRole('button', { name: 'Condividi per WhatsApp' }).click();
-    await expect.poll(() => shared(page)).toHaveLength(1);
-    const list = (await shared(page))[0];
-    expect(list).toHaveLength(9);
-    for (const f of list) expect(f).toMatch(/^adesivo-0\d\.webp:image\/webp$/);
-    await chat.getByRole('radio', { name: 'Telegram' }).check({ force: true });
-    await chat.getByRole('button', { name: 'Condividi per Telegram' }).click();
-    await expect.poll(() => shared(page)).toHaveLength(2);
-    expect((await shared(page))[1][0]).toBe('adesivo-01.png:image/png');
+    await toDone(page, [1, 2, 3]);
+    await expect(page.getByRole('region', { name: 'Per le app di chat' })).toHaveCount(0);
+    const order = await page.locator('.card button').evaluateAll((bs) => bs.map((b) => b.textContent?.trim()));
+    expect(order.slice(0, 3)).toEqual(['Salva nelle Foto', 'Condividi', 'Come farne un pacchetto WhatsApp']);
+    await page.getByRole('button', { name: 'Condividi' }).click();
+    await expect(page.getByRole('status')).toContainText('Adesivi condivisi');
+    expect(await shared(page)).toEqual([['adesivo-01.png:image/png', 'adesivo-02.png:image/png', 'adesivo-03.png:image/png']]);
+    await page.getByRole('button', { name: 'Come farne un pacchetto WhatsApp' }).click();
+    const howto = page.getByRole('dialog', { name: 'Pacchetto WhatsApp' });
+    await expect(howto.getByText('Sticker Maker')).toBeVisible();
+    await expect(howto.getByText('Salva nelle Foto')).toBeVisible();
+    await howto.getByRole('button', { name: 'Ho capito' }).click();
+    await expect(howto).toBeHidden();
   });
 
   test('when Safari wants a fresh tap, the button says so and the second tap saves', async ({ page }) => {

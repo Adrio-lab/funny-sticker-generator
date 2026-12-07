@@ -1,63 +1,33 @@
 <script lang="ts">
   /**
-   * Last step: the moment. On a phone the stickers go straight to Photos (transparent PNG, through the share
-   * sheet); WhatsApp and Telegram files come second. On a computer: pick a format, download a ZIP.
-   * Donations, "Cancella tutto" and the privacy note at the bottom.
+   * Last step, kept simple: one black button (phone: the transparent PNGs straight to Photos; computer: a ZIP),
+   * one "Condividi" under it (the same PNGs, to any app: a sticker maker can turn them into a WhatsApp pack;
+   * a web page cannot make one itself), then small things at the bottom: the whole sheet, donations, "Ricomincia".
    */
-  import { type ExportFormat, WHATSAPP_MIN_PACK } from '@fsg/core';
-  import { onMount } from 'svelte';
   import { files } from '../files.svelte';
   import Icon from '../Icon.svelte';
-  import { canShareFiles, canWriteWebp, download, isIos, isPhone, originalFiles, shareFiles, sheetFile, stickerFiles, zipFiles } from '../export';
-  import Privacy from '../Privacy.svelte';
-  import { app, go } from '../state.svelte';
+  import { canShareFiles, download, isIos, isPhone, originalFiles, shareFiles, sheetFile, zipFiles } from '../export';
+  import { app } from '../state.svelte';
   import { toast } from '../toaster.svelte';
 
   const phone = isPhone();
   const ios = isIos();
   const GALLERY = ios ? 'Salva nelle Foto' : 'Salva nella Galleria';
 
-  let webp = $state(true);
   let busy = $state(false);
   let error = $state('');
   /** which button needs a second tap (Safari wants the share right after a tap; files were not ready yet) */
-  let again = $state<'' | 'photos' | 'chat' | 'sheet'>('');
+  let again = $state<'' | 'photos' | 'share' | 'sheet'>('');
   let confirm: HTMLDialogElement;
-
-  onMount(() => {
-    canWriteWebp().then((ok) => (webp = ok));
-  });
+  let howto: HTMLDialogElement;
 
   const chosen = $derived(new Set(app.selected));
   const n = $derived(files.stickers.filter((s) => chosen.has(s.id)).length);
+  /** "Condividi" only on a phone with a share sheet for files (on a computer the download is the way) */
+  const canShare = phone && typeof navigator !== 'undefined' && typeof navigator.canShare === 'function';
 
-  // ---- formats: the computer shows all three; the phone only the chat ones (the originals go to Photos)
-  const ALL: { id: ExportFormat; label: string }[] = [
-    { id: 'original', label: 'Originale' },
-    { id: 'whatsapp', label: 'WhatsApp' },
-    { id: 'telegram', label: 'Telegram' },
-  ];
-  const options = $derived(ALL.filter((o) => (webp || o.id !== 'whatsapp') && (!phone || o.id !== 'original')));
-  const format = $derived.by<ExportFormat>(() => {
-    const want = app.format ?? (phone ? 'whatsapp' : 'original');
-    return options.some((o) => o.id === want) ? want : options[0].id;
-  });
-
-  // ---- the chat files are drawn ahead, so a tap can open the share sheet at once
-  let ready = $state.raw<{ key: string; list: File[] } | null>(null);
-  const key = $derived(`${format}|${app.selected.join()}|${files.stickers.length}`);
-  $effect(() => {
-    const k = key;
-    if (format === 'original' || !n) return;
-    stickerFiles(files.stickers, chosen, format).then((list) => {
-      if (k === key) ready = { key: k, list };
-    }, () => {});
-  });
-  const filesFor = async (): Promise<File[]> =>
-    format === 'original' ? originalFiles(files.stickers, chosen) : ready?.key === key ? ready.list : stickerFiles(files.stickers, chosen, format);
-
-  /** share sheet on a phone, download elsewhere (several files → one ZIP) */
-  async function deliver(list: File[], which: 'photos' | 'chat' | 'sheet', done: string) {
+  /** share sheet where there is one, download elsewhere (several files → one ZIP) */
+  async function deliver(list: File[], which: 'photos' | 'share' | 'sheet', done: string) {
     error = '';
     if (canShareFiles(list)) {
       try {
@@ -88,12 +58,18 @@
 
   /** phone: the originals, straight to Photos (no drawing, so the share sheet opens within the tap) */
   const toGallery = () => run(() => deliver(originalFiles(files.stickers, chosen), 'photos', ios ? 'Salvati nelle Foto' : 'Salvati nella Galleria'));
-  const toChat = () => run(async () => deliver(await filesFor(), 'chat', 'Adesivi pronti da condividere'));
-  const toComputer = () => run(async () => deliver(await filesFor(), 'chat', 'Adesivi scaricati'));
+  /** computer: the originals in a ZIP */
+  const toComputer = () => run(async () => {
+    const list = originalFiles(files.stickers, chosen);
+    download(list.length === 1 ? list[0] : await zipFiles(list));
+    toast.show(list.length === 1 ? 'Adesivo scaricato' : 'Adesivi scaricati', 'download');
+  });
+  /** the transparent PNGs again, ready at once, so the share sheet opens within the tap */
+  const toShare = () => run(() => deliver(originalFiles(files.stickers, chosen), 'share', 'Adesivi condivisi'));
   const theSheet = () => run(async () => { if (files.sheet) await deliver([sheetFile(files.sheet)], 'sheet', ios ? 'Foglio salvato nelle Foto' : 'Foglio salvato'); });
 
-  const label = (base: string, which: typeof again) => (again === which ? 'Tocca di nuovo per salvare' : base);
-  const chatName = $derived(format === 'telegram' ? 'Telegram' : 'WhatsApp');
+  const label = (base: string, which: typeof again) =>
+    again === which ? (which === 'share' ? 'Tocca di nuovo per condividere' : 'Tocca di nuovo per salvare') : base;
 
   async function copy(text: string, done: string, icon = 'link') {
     try {
@@ -104,7 +80,8 @@
     toast.show(done, icon);
   }
 
-  async function wipe() {
+  /** "Ricomincia": from the landing screen, with nothing left in this browser */
+  async function restart() {
     confirm.close();
     await files.clear();
     app.selected = [];
@@ -126,57 +103,25 @@
 {#if error}<p class="notice" role="alert">{error}</p>{/if}
 
 {#if phone}
-  <p class="what first">{n === 1 ? '1 adesivo' : `${n} adesivi`} · PNG trasparenti</p>
   <button class="next with-icon" onclick={toGallery} disabled={busy || !n}>
     <Icon name="photo" size={22} />{label(GALLERY, 'photos')}
   </button>
   {#if ios}<p class="hint">Nel menu che si apre scegli “Salva {n === 1 ? 'immagine' : `${n} immagini`}”.</p>{/if}
-
-  <section class="chat" aria-label="Per le app di chat">
-    <h2>Per le chat</h2>
-    <div class="seg wide" role="radiogroup" aria-label="Formato">
-      {#each options as o (o.id)}
-        <label class:on={format === o.id}>
-          <input type="radio" name="format" value={o.id} checked={format === o.id} onchange={() => (app.format = o.id)} />{o.label}
-        </label>
-      {/each}
-    </div>
-    <p class="what">{format === 'whatsapp' ? 'WebP 512 × 512, sotto i 100 KB.' : 'PNG con il lato lungo di 512 px.'}</p>
-    {#if format === 'whatsapp' && n < WHATSAPP_MIN_PACK}
-      <p class="notice">WhatsApp vuole almeno {WHATSAPP_MIN_PACK} adesivi in un pacchetto: scegline altri o usa Telegram.</p>
-    {/if}
-    <button class="ghost with-icon" onclick={toChat} disabled={busy || !n}>
-      <Icon name="sticker" size={20} />{label(`Condividi per ${chatName}`, 'chat')}
-    </button>
-  </section>
 {:else}
-  <div class="seg wide" role="radiogroup" aria-label="Formato">
-    {#each options as o (o.id)}
-      <label class:on={format === o.id}>
-        <input type="radio" name="format" value={o.id} checked={format === o.id} onchange={() => (app.format = o.id)} />{o.label}
-      </label>
-    {/each}
-  </div>
-  <p class="what">
-    {#if format === 'original'}PNG trasparenti, alla misura in cui sono nati.
-    {:else if format === 'whatsapp'}WebP 512 × 512, sotto i 100 KB: pronti per un pacchetto WhatsApp.
-    {:else}PNG con il lato lungo di 512 px, come vuole Telegram.{/if}
-  </p>
-  {#if format === 'whatsapp' && n < WHATSAPP_MIN_PACK}
-    <p class="notice">WhatsApp vuole almeno {WHATSAPP_MIN_PACK} adesivi in un pacchetto: scegline altri o usa Telegram.</p>
-  {/if}
   <button class="next with-icon" onclick={toComputer} disabled={busy || !n}>
     <Icon name="download" size={22} />{busy ? 'Li preparo…' : n === 1 ? 'Scarica adesivo' : `Scarica ${n} adesivi`}
   </button>
 {/if}
 
-<button class="text sheet-link" onclick={theSheet} disabled={!files.sheet || busy}>{label('Scarica il foglio intero', 'sheet')}</button>
-<div class="links">
-  <button class="text" onclick={() => go(0)}>Crea altri adesivi</button>
-  <button class="text" onclick={() => copy(location.origin + '/', 'Link copiato')}>Copia link</button>
-</div>
+{#if canShare}
+  <button class="ghost second with-icon" onclick={toShare} disabled={busy || !n}>
+    <Icon name="sticker" size={20} />{label('Condividi', 'share')}
+  </button>
+  <button class="text howto-link" onclick={() => howto.showModal()}>Come farne un pacchetto WhatsApp</button>
+{/if}
 
 <div class="bottom">
+  <button class="text sheet-link" onclick={theSheet} disabled={!files.sheet || busy}>{label('Scarica il foglio intero', 'sheet')}</button>
   <div class="donate">
     <button class="coin" onclick={() => copy(BTC_ADDRESS, 'Indirizzo BTC copiato correttamente', 'copy')}
       aria-label="Copia l'indirizzo Bitcoin per una donazione" title="Dona in Bitcoin">
@@ -186,18 +131,28 @@
       <Icon name="paypal" size={20} />
     </a>
   </div>
-  <div class="foot">
-    <Privacy />
-    <span aria-hidden="true">·</span>
-    <button class="text small-link" onclick={() => confirm.showModal()}>Cancella tutto</button>
-  </div>
+  <button class="text restart" onclick={() => confirm.showModal()}>Ricomincia</button>
 </div>
 
-<dialog bind:this={confirm} onclick={(e) => e.target === confirm && confirm.close()} aria-label="Cancella tutto">
-  <h2>Cancello tutto?</h2>
-  <p>Tolgo da questo browser le foto, il foglio e gli adesivi. Non si possono recuperare.</p>
+<dialog bind:this={howto} onclick={(e) => e.target === howto && howto.close()} aria-label="Pacchetto WhatsApp">
+  <h2>Un pacchetto per WhatsApp</h2>
+  <p>Serve un’app per adesivi, come Sticker Maker: è lei che crea il pacchetto e lo aggiunge a WhatsApp.</p>
+  <ol>
+    <li>Tocca <b>Condividi</b> e scegli l’app per adesivi, se è nell’elenco.</li>
+    <li>Se non c’è: <b>{GALLERY}</b>, poi nell’app crea un pacchetto e scegli gli adesivi dalla galleria.</li>
+    <li>Nell’app tocca <b>Aggiungi a WhatsApp</b>. Servono almeno 3 adesivi.</li>
+  </ol>
+  <p class="aside">Un adesivo alla volta si può fare anche in WhatsApp: in una chat apri gli adesivi, tocca <b>+</b> e scegli l’immagine.</p>
   <div class="row">
-    <button class="primary grow" onclick={wipe}>Cancella</button>
+    <button class="primary grow" onclick={() => howto.close()}>Ho capito</button>
+  </div>
+</dialog>
+
+<dialog bind:this={confirm} onclick={(e) => e.target === confirm && confirm.close()} aria-label="Ricomincia">
+  <h2>Ricominci da capo?</h2>
+  <p>Tolgo da questo browser le foto, il foglio e gli adesivi. Se non li hai salvati, fallo prima.</p>
+  <div class="row">
+    <button class="primary grow" onclick={restart}>Ricomincia</button>
     <button class="ghost" onclick={() => confirm.close()}>Annulla</button>
   </div>
 </dialog>
@@ -213,20 +168,16 @@
   }
   .tick :global(path) { stroke-dasharray: 40; stroke-dashoffset: 40; animation: draw 0.45s 1.05s ease-out forwards; }
 
-  .what { margin: -6px 0 0; font-size: 14px; font-weight: 330; line-height: 1.4; color: var(--muted); }
-  .what.first { margin: -4px 0 -4px; font-family: var(--mono); font-size: 13px; letter-spacing: 0.4px; }
   .hint { margin: -6px 0 0; font-size: 13px; font-weight: 330; line-height: 1.4; color: var(--muted); text-align: center; }
   .with-icon { display: flex; align-items: center; justify-content: center; gap: 10px; }
-  .chat { display: grid; gap: 12px; padding: 16px; border-radius: 16px; background: var(--surface-soft); margin-top: 4px; }
-  .chat h2 { margin: 0; font-size: 15px; font-weight: 480; }
-  .chat .seg { background: var(--canvas); }
-  .chat .ghost { background: var(--canvas); border: 1px solid var(--hairline); }
-  .chat .what { margin: -4px 0 0; }
-  .sheet-link { justify-self: center; }
-  .links { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  .bottom { display: grid; justify-items: center; gap: 8px; margin-top: 8px; }
-  .foot { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
-  .foot :global(.text), .small-link { font-size: 13px; color: var(--muted); }
+  .second { border: 1px solid var(--hairline); margin-top: -4px; }
+  .sheet-link, .restart { justify-self: center; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+  .restart { color: var(--muted); }
+  .howto-link { justify-self: center; font-size: 13px; color: var(--muted); margin-top: -8px; }
+  dialog ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 15px; font-weight: 330; line-height: 1.45; }
+  dialog b { font-weight: 540; }
+  dialog .aside { font-size: 14px; color: var(--muted); }
+  .bottom { display: grid; justify-items: center; gap: 14px; margin-top: 12px; }
 
   .donate { display: flex; justify-content: center; gap: 10px; }
   .coin {
@@ -247,9 +198,8 @@
   .row { display: flex; gap: 10px; margin-top: 4px; }
   .grow { flex: 1; }
 
-  .seg, .what, .hint, .next, .chat, .sheet-link, .links, .bottom { animation: rise 0.55s 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-  .next { animation-delay: 0.6s; }
-  .chat, .sheet-link, .links { animation-delay: 0.7s; }
+  .hint, .next, .second, .howto-link, .bottom { animation: rise 0.55s 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .second, .howto-link { animation-delay: 0.7s; }
   .bottom { animation-delay: 0.8s; }
 
   @keyframes up { from { transform: translateY(110%) rotate(8deg); opacity: 0; } }
@@ -258,7 +208,7 @@
   @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
   @keyframes zoom { from { transform: scale(0.85); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) {
-    .kinetic span, .tick, .seg, .what, .hint, .next, .chat, .sheet-link, .links, .bottom, dialog[open] { animation: none !important; }
+    .kinetic span, .tick, .hint, .next, .second, .howto-link, .bottom, dialog[open] { animation: none !important; }
     .tick :global(path) { animation: none; stroke-dashoffset: 0; }
   }
 </style>
