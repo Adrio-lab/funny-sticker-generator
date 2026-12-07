@@ -5,7 +5,7 @@
  */
 import type { Photo } from './files.svelte';
 
-export const MAX_PHOTOS = 5;
+export const MAX_PHOTOS = 3;
 const SEND_MAX = 1024;
 const SEND_MAX_BYTES = 3.8 * 1024 * 1024;
 

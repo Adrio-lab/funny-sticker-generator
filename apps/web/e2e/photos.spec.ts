@@ -49,9 +49,13 @@ test('photos are added, shown on the sheet, kept after a reload and removable', 
   await expect(next(page)).toBeDisabled();
   await input(page).setInputFiles(await pngs(page, 2));
   await expect(thumbs(page)).toHaveCount(2);
-  await expect(page.getByText('2 di 5')).toBeVisible();
+  await expect(page.getByText('2 di 3')).toBeVisible();
   await expect.poll(() => kept(page)).toBe(2);
-  await expect(page.getByRole('img', { name: 'Le tue foto, da cui nasceranno gli adesivi' }).locator('img')).toHaveCount(9);
+  // the photos float in a circle above, one each, upright
+  const orbit = page.getByRole('img', { name: 'Le tue foto, da cui nasceranno gli adesivi' }).locator('img');
+  await expect(orbit).toHaveCount(2);
+  const [a, b] = await orbit.evaluateAll((imgs) => imgs.map((i) => i.getBoundingClientRect().toJSON() as DOMRect));
+  expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(a.width); // apart, not on top of each other
   await expect(next(page)).toBeEnabled();
 
   // prepared: at most 1024 px on the long side
@@ -64,27 +68,27 @@ test('photos are added, shown on the sheet, kept after a reload and removable', 
 
   await page.getByRole('button', { name: 'Togli foto-1.png' }).click();
   await expect(thumbs(page)).toHaveCount(1);
-  await expect(page.getByText('1 di 5')).toBeVisible();
+  await expect(page.getByText('1 di 3')).toBeVisible();
   await expect.poll(() => kept(page)).toBe(1);
   await page.reload();
   await expect(thumbs(page)).toHaveCount(1);
 });
 
-test('at most five photos, and a broken file says what happened without losing the others', async ({ page }) => {
+test('at most three photos, and a broken file says what happened without losing the others', async ({ page }) => {
   await start(page);
-  await input(page).setInputFiles(await pngs(page, 6, 200));
-  await expect(thumbs(page)).toHaveCount(5);
-  await expect(page.getByRole('alert')).toContainText('Al massimo 5 foto');
+  await input(page).setInputFiles(await pngs(page, 4, 200));
+  await expect(thumbs(page)).toHaveCount(3);
+  await expect(page.getByRole('alert')).toContainText('Al massimo 3 foto');
   await expect(page.getByRole('button', { name: 'Aggiungi foto' })).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Togli foto-5.png' }).click();
+  await page.getByRole('button', { name: 'Togli foto-3.png' }).click();
   await input(page).setInputFiles([{ name: 'rotta.png', mimeType: 'image/png', buffer: Buffer.from('non sono una foto') }]);
   await expect(page.getByRole('alert')).toContainText('Non riesco ad aprire “rotta.png”');
-  await expect(thumbs(page)).toHaveCount(4);
+  await expect(thumbs(page)).toHaveCount(2);
 
   await input(page).setInputFiles([{ name: 'note.txt', mimeType: 'text/plain', buffer: Buffer.from('ciao') }]);
   await expect(page.getByRole('alert')).toContainText('non sono foto');
-  await expect(thumbs(page)).toHaveCount(4);
+  await expect(thumbs(page)).toHaveCount(2);
 });
 
 test('style: Meme recommended and pre-selected, a choice is kept, Salta goes back to Meme', async ({ page }) => {

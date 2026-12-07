@@ -1,6 +1,6 @@
 # Funny Sticker Generator
 
-Web app gratuita e open source (MIT) di boostudio: carichi fino a 5 foto e ottieni un foglio di 9 adesivi
+Web app gratuita e open source (MIT) di boostudio: carichi fino a 3 foto e ottieni un foglio di 9 adesivi
 da scaricare (PNG, ZIP, formato WhatsApp e Telegram). Sorella di Cutting Mat Wallpaper: stesso design system,
 stesso modo di usarla.
 

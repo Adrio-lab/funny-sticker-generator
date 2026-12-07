@@ -24,7 +24,7 @@ export interface DurableObjectNamespaceLike {
   get(id: unknown): { fetch(input: string, init?: RequestInit): Promise<Response> };
 }
 
-export const MAX_IMAGES = 5;
+export const MAX_IMAGES = 3; // same as MAX_PHOTOS in the page
 export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 export const DEFAULT_MODEL = 'gpt-image-2.5-sunburst'; // supports transparent backgrounds
@@ -110,20 +110,29 @@ export async function handleStickers(request: Request, env: Env): Promise<Respon
   const q = await quota(env, 'take', day, visitor);
   if (!q.ok) return json(429, q.reason === 'total' ? 'total' : 'visitor', { 'x-remaining': '0' });
 
-  const body = new FormData();
-  body.append('model', env.OPENAI_IMAGE_MODEL || DEFAULT_MODEL);
-  // only a known style id chooses the prompt; anything else gets the default
-  body.append('prompt', stickerPrompt(form.get('style')));
-  body.append('size', '1024x1024');
-  body.append('quality', env.OPENAI_IMAGE_QUALITY || 'medium');
-  body.append('background', 'transparent');
-  body.append('output_format', 'png');
-  body.append('n', '1');
-  for (const f of images) body.append('image[]', f, f.name || 'image');
+  const ask = (model: string) => {
+    const body = new FormData();
+    body.append('model', model);
+    // only a known style id chooses the prompt; anything else gets the default
+    body.append('prompt', stickerPrompt(form.get('style')));
+    body.append('size', '1024x1024');
+    body.append('quality', env.OPENAI_IMAGE_QUALITY || 'medium');
+    body.append('background', 'transparent');
+    body.append('output_format', 'png');
+    body.append('n', '1');
+    for (const f of images) body.append('image[]', f, f.name || 'image');
+    return fetch(OPENAI_EDITS, { method: 'POST', headers: { authorization: `Bearer ${env.OPENAI_API_KEY}` }, body });
+  };
 
+  const model = env.OPENAI_IMAGE_MODEL || DEFAULT_MODEL;
   let res: Response;
   try {
-    res = await fetch(OPENAI_EDITS, { method: 'POST', headers: { authorization: `Bearer ${env.OPENAI_API_KEY}` }, body });
+    res = await ask(model);
+    // a faster model set in wrangler.jsonc that refuses the request (an option it does not know): once more with the default
+    if (res.status === 400 && model !== DEFAULT_MODEL) {
+      console.error('openai', model, 400, (await res.text()).slice(0, 500), '→ retry with', DEFAULT_MODEL);
+      res = await ask(DEFAULT_MODEL);
+    }
   } catch {
     await quota(env, 'give-back', day, visitor);
     return json(502, 'openai');

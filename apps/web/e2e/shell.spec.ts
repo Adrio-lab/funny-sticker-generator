@@ -61,9 +61,12 @@ test('with photos: the sheet shows them, and a reload stays on the same step', a
   await page.reload();
   await page.getByRole('button', { name: 'Crea' }).click();
   const sheet = page.getByRole('img', { name: 'Le tue foto, da cui nasceranno gli adesivi' });
-  await expect(sheet.locator('img')).toHaveCount(9);
+  // first step: the photos float round, one each
+  await expect(sheet.locator('img')).toHaveCount(2);
   await next(page).click();
   await expect(heading(page, 'Che stile vuoi?')).toBeVisible();
+  // style step: back to the 3×3 sheet, the style example in the middle
+  await expect(sheet.locator('img')).toHaveCount(9);
   await page.reload();
   await expect(heading(page, 'Che stile vuoi?')).toBeVisible();
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
@@ -78,7 +81,7 @@ test('with photos: the sheet shows them, and a reload stays on the same step', a
   await expect(next(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Indietro' }).click();
   await page.getByRole('button', { name: 'Indietro' }).click();
-  await expect(page.getByText('2 di 5')).toBeVisible();
+  await expect(page.getByText('2 di 3')).toBeVisible();
 });
 
 test('with stickers: "Riprendi" opens them, and the last step survives a reload', async ({ page }) => {

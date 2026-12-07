@@ -40,7 +40,8 @@ class Files {
       get<Blob>(KEYS.sheet),
       get<Sticker[]>(KEYS.stickers),
     ]);
-    this.photos = Array.isArray(photos) ? photos.filter(goodPhoto) : [];
+    // a save from when the limit was 5: the first 3 (MAX_PHOTOS, not imported to keep this file free of photos.ts)
+    this.photos = Array.isArray(photos) ? photos.filter(goodPhoto).slice(0, 3) : [];
     this.sheet = isBlob(sheet) ? sheet : null;
     this.stickers = Array.isArray(stickers) ? stickers.filter(goodSticker) : [];
   }

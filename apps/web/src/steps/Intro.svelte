@@ -36,7 +36,7 @@
   </div>
 
   <h1>Adesivi dalle tue foto</h1>
-  <p class="sub">Carica fino a 5 foto, ne escono 9 adesivi. Gratis.</p>
+  <p class="sub">Carica fino a 3 foto, ne escono 9 adesivi.</p>
   <button class="next create" onclick={oncreate}>Crea</button>
   {#if onresume}<button class="text resume" onclick={onresume}>Riprendi i tuoi adesivi</button>{/if}
   <div class="foot"><Privacy /></div>

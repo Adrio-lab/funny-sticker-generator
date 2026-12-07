@@ -1,7 +1,7 @@
 # Funny Sticker Generator: piano di progetto
 
 Seconda app della famiglia boostudio, sorella di Cutting Mat Wallpaper (CMW).
-Fa **una cosa sola**: carichi fino a 5 foto, ottieni un foglio di 9 adesivi, li scarichi.
+Fa **una cosa sola**: carichi fino a 3 foto, ottieni un foglio di 9 adesivi, li scarichi.
 Riusa stack, design system, tono e regole del `MANUALE.md` di CMW: qui sono scritte solo le **differenze** e le
 decisioni nuove. Dove questo piano tace, vale il manuale.
 
@@ -90,7 +90,7 @@ Un **foglio quadrato 3×3** su `--canvas`, raggio 10, ombra leggera, largo fino 
 
 ### Ingresso
 
-- Titolo kinetic "Adesivi dalle tue foto", sottotitolo 16/330: "Carica fino a 5 foto, ne escono 9 adesivi. Gratis."
+- Titolo kinetic "Adesivi dalle tue foto", sottotitolo 16/330: "Carica fino a 3 foto, ne escono 9 adesivi."
 - Pulsante "Crea" (stesso `.next` di Continua).
 - Se nel browser c'è un foglio precedente: link `.text` "Riprendi i tuoi adesivi" che salta al passo 3.
 
@@ -98,7 +98,7 @@ Un **foglio quadrato 3×3** su `--canvas`, raggio 10, ombra leggera, largo fino 
 
 - Zona di caricamento stile WeTransfer (identica a CMW): cerchio nero con "+", "Trascina o tocca",
   formati in 14/330. Accetta anche incolla (`paste`) da tastiera.
-- Miniature quadrate con × bianca; tassello tratteggiato "+" finché < 5. Contatore "3 di 5".
+- Miniature quadrate con × bianca; tassello tratteggiato "+" finché < 3. Contatore "2 di 3".
 - Foto preparate subito (`prepareImage`: lato lungo 1024 px) e salvate in IndexedDB.
 - Errori in `.notice` crema: "Non riesco ad aprire "x.heic": usa una foto PNG, JPG o WebP."
 - Riga privacy piccola sotto: "Quando premi Crea, le foto vanno a OpenAI per disegnare gli adesivi. Non le teniamo."

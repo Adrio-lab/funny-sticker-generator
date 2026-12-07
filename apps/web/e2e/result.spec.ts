@@ -8,7 +8,7 @@ async function toStyle(page: Page, n = 2) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Crea' }).click();
   await page.getByTestId('photo-input').setInputFiles(await photos(page, n));
-  await expect(page.getByText(`${n} di 5`)).toBeVisible();
+  await expect(page.getByText(`${n} di 3`)).toBeVisible();
   await page.getByRole('button', { name: 'Continua' }).click();
   await expect(heading(page, 'Che stile vuoi?')).toBeVisible();
 }
@@ -89,7 +89,7 @@ test('a refused request explains why and keeps the photos', async ({ page }) => 
   // nothing left today: no point in trying again
   await expect(page.getByRole('button', { name: 'Riprova' })).toBeDisabled();
   await page.getByRole('button', { name: 'Cambia le foto' }).click();
-  await expect(page.getByText('3 di 5')).toBeVisible();
+  await expect(page.getByText('3 di 3')).toBeVisible();
 });
 
 test('Rifalli that fails keeps the stickers already made; a short sheet says so', async ({ page }) => {
