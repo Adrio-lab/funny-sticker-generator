@@ -1,0 +1,4 @@
+# Copy to .dev.vars (ignored by git) for `npx wrangler dev`. Never commit real keys.
+# A fake key is enough to try the site: the sticker request will fail with "La generazione non è riuscita".
+OPENAI_API_KEY=sk-fake
+# TURNSTILE_SECRET=1x0000000000000000000000000000000AA   # Cloudflare's always-pass test secret

@@ -5,6 +5,17 @@
   "main": "./apps/api/src/index.ts",
   "assets": {
     "directory": "./apps/web/dist"
+  },
+  // today's sticker counts (free plan: SQLite-backed Durable Object); separate from Cutting Mat's
+  "durable_objects": {
+    "bindings": [{ "name": "STICKER_QUOTA", "class_name": "StickerQuota" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["StickerQuota"] }],
+  // optional knobs (secrets OPENAI_API_KEY and TURNSTILE_SECRET are set with `wrangler secret put`)
+  "vars": {
+    "OPENAI_IMAGE_MODEL": "gpt-image-2.5-sunburst",
+    "OPENAI_IMAGE_QUALITY": "medium",
+    "DAILY_LIMIT_PER_VISITOR": "3",
+    "DAILY_LIMIT_TOTAL": "50"
   }
-  // phase 2 adds: the StickerQuota Durable Object, its migration and the "vars" (model, quality, daily limits)
 }

@@ -4,7 +4,7 @@ Web app gratuita e open source (MIT) di boostudio: carichi fino a 5 foto e ottie
 da scaricare (PNG, ZIP, formato WhatsApp e Telegram). Sorella di Cutting Mat Wallpaper: stesso design system,
 stesso modo di usarla.
 
-Il piano completo è in [PIANO.md](PIANO.md). Stato: **fase 1** completata (core: ritaglio del foglio, formati di download, stili, salvataggi).
+Il piano completo è in [PIANO.md](PIANO.md). Stato: **fase 2** completata (core + server `/api/stickers` con stili, quote giornaliere, Turnstile facoltativo).
 
 ## Comandi
 
@@ -15,7 +15,7 @@ npm test             # core + server (Vitest)
 npm run check        # tipi (svelte-check + tsc)
 npm run build        # apps/web/dist
 npm run test:visual  # Playwright sull'app compilata (in locale usa Microsoft Edge)
-npx wrangler dev     # sito + Worker in locale
+npx wrangler dev     # sito + Worker in locale (copia .dev.vars.example in .dev.vars)
 ```
 
 Requisiti: Node.js 24+.
