@@ -67,10 +67,18 @@ test('with photos: the sheet shows them, and a reload stays on the same step', a
   await page.reload();
   await expect(heading(page, 'Che stile vuoi?')).toBeVisible();
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
+  // a site without the OpenAI key: the server says so, and the photos stay
+  await page.route('**/api/stickers', (r) =>
+    r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'config', message: 'Gli adesivi non sono ancora attivi.' }) }),
+  );
   await page.getByRole('button', { name: 'Crea gli adesivi' }).click();
   await expect(heading(page, 'I tuoi adesivi')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveText('Gli adesivi non sono ancora attivi.');
   // no stickers yet: the download step cannot open
-  await expect(next(page)).toBeDisabled();
+  await expect(next(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Indietro' }).click();
+  await page.getByRole('button', { name: 'Indietro' }).click();
+  await expect(page.getByText('2 di 5')).toBeVisible();
 });
 
 test('with stickers: "Riprendi" opens them, and the last step survives a reload', async ({ page }) => {

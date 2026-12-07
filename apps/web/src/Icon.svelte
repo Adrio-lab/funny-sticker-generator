@@ -36,5 +36,8 @@
   {:else if name === 'sticker'}
     <path d="M10 6h28a4 4 0 0 1 4 4v18L28 42H10a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" />
     <path d="M42 28H32a4 4 0 0 0-4 4v10" />
+  {:else if name === 'zoom'}
+    <circle cx="21" cy="21" r="12" />
+    <path d="M30 30l10 10" />
   {/if}
 </svg>

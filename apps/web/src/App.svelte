@@ -7,6 +7,7 @@
   import Sheet from './Sheet.svelte';
   import Intro from './steps/Intro.svelte';
   import Photos from './steps/Photos.svelte';
+  import Result from './steps/Result.svelte';
   import Style from './steps/Style.svelte';
   import Step from './steps/Step.svelte';
 
@@ -58,6 +59,7 @@
     <div class="card">
       {#if app.step === 0}<Photos />
       {:else if app.step === 1}<Style />
+      {:else if app.step === 2}<Result />
       {:else}
         <Step title={TITLES[app.step]} canNext={app.step < STEPS.length - 1 && canReach(app.step + 1, progress())} onnext={() => go(app.step + 1)} />
       {/if}

@@ -1,11 +1,18 @@
 <script lang="ts">
   /** Step 2: the style of the stickers. Meme is pre-selected and recommended; the step can be skipped. */
   import { DEFAULT_STYLE, STYLES, type StyleId } from '@fsg/core';
+  import { maker } from '../maker.svelte';
   import { app, go } from '../state.svelte';
+
+  /** the photos leave the browser here: the sheet is asked for, and the next screen shows the wait */
+  function create() {
+    maker.make();
+    go(2);
+  }
 
   function skip() {
     app.style = DEFAULT_STYLE;
-    go(2);
+    create();
   }
 </script>
 
@@ -23,7 +30,7 @@
   {/each}
 </div>
 
-<button class="next" onclick={() => go(2)}>Crea gli adesivi</button>
+<button class="next" onclick={create}>Crea gli adesivi</button>
 <button class="text" onclick={skip}>Salta</button>
 <p class="small">Le foto vanno a OpenAI solo per disegnare gli adesivi. Non le teniamo.</p>
 
