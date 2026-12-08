@@ -1,6 +1,7 @@
 /** Asks our server (/api/stickers) for a sheet made from the photos, in the chosen style. */
 import type { StyleId } from '@fsg/core';
 import type { Photo } from './files.svelte';
+import { checkAnswer, tester } from './tester.svelte';
 import { turnstileToken } from './turnstile';
 
 export class SheetError extends Error {
@@ -36,11 +37,12 @@ export async function requestSheet(photos: Photo[], style: StyleId, signal?: Abo
   if (token) body.append('cf-turnstile-response', token);
   let res: Response;
   try {
-    res = await fetch('/api/stickers', { method: 'POST', body, signal });
+    res = await fetch('/api/stickers', { method: 'POST', body, signal, headers: tester.key ? { 'x-tester': tester.key } : {} });
   } catch (e) {
     if ((e as Error)?.name === 'AbortError') throw e;
     throw new SheetError('Connessione non riuscita: controlla la rete e riprova.');
   }
+  checkAnswer(res);
   if (!res.ok) {
     const out = (await res.json().catch(() => null)) as { message?: string } | null;
     const err = new SheetError(out?.message ?? FAILED);

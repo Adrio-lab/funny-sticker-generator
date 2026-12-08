@@ -15,12 +15,14 @@ function memory(): QuotaStorage {
 }
 
 function env(over: Partial<Env> = {}): Env {
-  const quota = new StickerQuota({ storage: memory() }, {});
+  // one Durable Object per name, like Cloudflare's
+  const quotas = new Map<unknown, StickerQuota>();
+  const of = (id: unknown) => quotas.get(id) ?? quotas.set(id, new StickerQuota({ storage: memory() }, {})).get(id)!;
   return {
     OPENAI_API_KEY: 'sk-test',
     STICKER_QUOTA: {
       idFromName: (n) => n,
-      get: () => ({ fetch: (input: string, init?: RequestInit) => quota.fetch(new Request(input, init)) }),
+      get: (id) => ({ fetch: (input: string, init?: RequestInit) => of(id).fetch(new Request(input, init)) }),
     },
     ...over,
   };
@@ -28,11 +30,11 @@ function env(over: Partial<Env> = {}): Env {
 
 const png = (bytes = 10) => new File([new Uint8Array(bytes)], 'me.png', { type: 'image/png' });
 
-function post(images: File[], extra: Record<string, string> = {}, ip = '203.0.113.7') {
+function post(images: File[], extra: Record<string, string> = {}, ip = '203.0.113.7', headers: Record<string, string> = {}) {
   const body = new FormData();
   for (const f of images) body.append('image', f);
   for (const [k, v] of Object.entries(extra)) body.append(k, v);
-  return new Request('https://stickers.example/api/stickers', { method: 'POST', body, headers: { 'cf-connecting-ip': ip } });
+  return new Request('https://stickers.example/api/stickers', { method: 'POST', body, headers: { 'cf-connecting-ip': ip, ...headers } });
 }
 
 const OPENAI_OK = JSON.stringify({ data: [{ b64_json: 'iVBORw0KGgo=' }] });
@@ -141,6 +143,30 @@ describe('POST /api/stickers', () => {
     // 0 turns generation off; nonsense falls back to the default
     expect(await error(await call(post([png()]), env({ DAILY_LIMIT_TOTAL: '0' })))).toBe('total');
     expect((await call(post([png()]), env({ DAILY_LIMIT_TOTAL: 'tanti' }))).status).toBe(200);
+  });
+
+  it('a tester device (the secret key) skips the daily limits, within a ceiling of its own; a wrong key is a visitor', async () => {
+    const e = env({ TESTER_KEY: 'chiave-giusta', DAILY_LIMIT_TESTER: '5', DAILY_LIMIT_PER_VISITOR: '1', DAILY_LIMIT_TOTAL: '1' });
+    const tester = { 'x-tester': 'chiave-giusta' };
+    // the site's whole quota is used by someone else
+    expect((await call(post([png()], {}, '9.9.9.9'), e)).status).toBe(200);
+    for (let i = 0; i < 5; i++) {
+      const res = await call(post([png()], {}, '203.0.113.7', tester), e);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('x-tester')).toBe('on');
+      expect(res.headers.get('x-remaining')).toBe(String(4 - i));
+    }
+    const over = await call(post([png()], {}, '203.0.113.7', tester), e);
+    expect(over.status).toBe(429);
+    expect(await error(over)).toBe('visitor');
+    // a wrong key: an ordinary visitor (here: the site is out for today), told so
+    const wrong = await call(post([png()], {}, '8.8.8.8', { 'x-tester': 'indovina' }), e);
+    expect(await error(wrong)).toBe('total');
+    expect(wrong.headers.get('x-tester')).toBe('off');
+    // no key set on the server: nobody is a tester
+    const none = await call(post([png()], {}, '7.7.7.7', { 'x-tester': '' }), env());
+    expect(none.headers.get('x-tester')).toBeNull();
+    expect((await call(post([png()], {}, '7.7.7.7', { 'x-tester': 'x' }), env())).headers.get('x-tester')).toBe('off');
   });
 
   it('gives the generation back when OpenAI fails, and never shows its message', async () => {

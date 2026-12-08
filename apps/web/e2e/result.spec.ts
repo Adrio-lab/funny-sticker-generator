@@ -143,3 +143,28 @@ test('Annulla stops waiting and leaves a way to start again', async ({ page }) =
   await reveal(page);
   await expect(tiles(page)).toHaveCount(9);
 });
+
+test('tester devices: ?tester= keeps the key (out of the address), sends it, and forgets it when the server does not know it', async ({ page }) => {
+  const server = fakeServer(page);
+  await page.goto('/?tester=prova-123#x');
+  await expect(page.getByText('Modalità prova')).toBeVisible();
+  expect(new URL(page.url()).search).toBe('');
+  expect(new URL(page.url()).hash).toBe('#x');
+  await page.reload(); // kept in this browser
+  await expect(page.getByText('Modalità prova')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Crea' }).click();
+  await page.getByTestId('photo-input').setInputFiles(await photos(page, 1));
+  await page.getByRole('button', { name: 'Continua' }).click();
+  await page.getByRole('button', { name: 'Crea gli adesivi' }).click();
+  await expect.poll(() => server.testers.length).toBe(1);
+  expect(server.testers[0]).toBe('prova-123');
+  await server.release({ b64: await sheetB64(page), remaining: '29', tester: 'off' });
+  await expect(page.getByText('Modalità prova')).toHaveCount(0);
+
+  // ?tester=off forgets it too
+  await page.goto('/?tester=altra');
+  await expect(page.getByText('Modalità prova')).toBeVisible();
+  await page.goto('/?tester=off');
+  await expect(page.getByText('Modalità prova')).toHaveCount(0);
+});

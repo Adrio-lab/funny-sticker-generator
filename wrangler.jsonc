@@ -11,11 +11,13 @@
     "bindings": [{ "name": "STICKER_QUOTA", "class_name": "StickerQuota" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["StickerQuota"] }],
-  // optional knobs (secrets OPENAI_API_KEY and TURNSTILE_SECRET are set with `wrangler secret put`)
+  // optional knobs (secrets OPENAI_API_KEY, TURNSTILE_SECRET and TESTER_KEY are set with `wrangler secret put`)
   "vars": {
     "OPENAI_IMAGE_MODEL": "gpt-image-2.5-flare",
     "OPENAI_IMAGE_QUALITY": "medium",
     "DAILY_LIMIT_PER_VISITOR": "3",
-    "DAILY_LIMIT_TOTAL": "50"
+    "DAILY_LIMIT_TOTAL": "50",
+    // the owner's tester devices (TESTER_KEY): a ceiling of their own, apart from the visitors'
+    "DAILY_LIMIT_TESTER": "30"
   }
 }

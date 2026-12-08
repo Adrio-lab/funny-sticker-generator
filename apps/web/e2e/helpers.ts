@@ -42,23 +42,28 @@ export async function photos(page: Page, n: number) {
   return list.map((b64, i) => ({ name: `foto-${i + 1}.png`, mimeType: 'image/png', buffer: Buffer.from(b64, 'base64') }));
 }
 
-export type Reply = { status?: number; remaining?: string; b64?: string; message?: string; error?: string };
+export type Reply = { status?: number; remaining?: string; tester?: 'on' | 'off'; b64?: string; message?: string; error?: string };
 /** Answers /api/stickers as our Worker would, when `release` is called (so the wait can be seen). */
 export function fakeServer(page: Page) {
   const requests: string[] = [];
+  /** the x-tester header of each request ('' when absent) */
+  const testers: string[] = [];
   let pending: Route[] = [];
   page.route('**/api/stickers', (route) => {
     requests.push(route.request().postDataBuffer()?.toString('latin1') ?? '');
+    testers.push(route.request().headers()['x-tester'] ?? '');
     pending.push(route);
   });
   return {
     requests,
+    testers,
     waiting: () => pending.length,
     async release(r: Reply) {
       await expect.poll(() => pending.length).toBeGreaterThan(0);
       const route = pending.shift()!;
       const headers: Record<string, string> = { 'content-type': 'application/json' };
       if (r.remaining !== undefined) headers['x-remaining'] = r.remaining;
+      if (r.tester) headers['x-tester'] = r.tester;
       const ok = (r.status ?? 200) === 200;
       await route.fulfill({
         status: r.status ?? 200,

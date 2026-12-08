@@ -10,6 +10,9 @@
   import Toast from './Toast.svelte';
   import Result from './steps/Result.svelte';
   import Style from './steps/Style.svelte';
+  import { takeFromAddress, tester } from './tester.svelte';
+
+  takeFromAddress();
 
   /** back: from the first step to the landing screen, else one step */
   function back() {
@@ -79,6 +82,11 @@
 
 <Toast />
 
+{#if tester.key}
+  <!-- the owner's devices: no daily limit (see tester.svelte.ts) -->
+  <p class="tester">Modalità prova</p>
+{/if}
+
 <style>
   header { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 16px; padding: 16px 24px; max-width: 880px; margin: 0 auto; }
   .back {
@@ -99,6 +107,10 @@
     width: min(100%, 460px); box-sizing: border-box; background: var(--canvas); border-radius: 24px; padding: clamp(20px, 5vw, 28px);
     display: grid; gap: 16px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
     animation: enter 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .tester {
+    position: fixed; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); margin: 0; z-index: 20; pointer-events: none;
+    padding: 4px 10px; border-radius: 9999px; background: #7b5cf0; color: #fff; font: 600 12px/1.4 Inter, system-ui, sans-serif;
   }
   @keyframes enter { from { opacity: 0; transform: translateY(16px); } }
   @media (prefers-reduced-motion: reduce) { .card { animation: none; } }

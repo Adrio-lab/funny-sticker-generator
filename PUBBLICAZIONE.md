@@ -81,6 +81,23 @@ Protegge la generazione (che è l’unica cosa che costa) da chi la chiama in au
 
 ---
 
+## 4 bis. I tuoi dispositivi senza limite giornaliero (3 minuti)
+
+Per provare l'app quanto vuoi, senza i 3 fogli al giorno e senza consumare quelli di tutti.
+
+1. Inventa una chiave lunga e difficile (per esempio 4–5 parole a caso unite da trattini). Non scriverla nel codice né in chat.
+2. Cloudflare → Worker → **Settings → Variables and Secrets → Add**, tipo **Secret**, nome `TESTER_KEY`, valore la tua chiave.
+   (Oppure nel terminale: `npx wrangler secret put TESTER_KEY`.)
+3. Su ogni tuo dispositivo apri **una volta** il sito con la chiave in fondo all'indirizzo:
+   `https://funny-sticker-generator.lopizzoadriano.workers.dev/?tester=LA-TUA-CHIAVE`
+   La pagina se la ricorda e la toglie subito dall'indirizzo. In basso a sinistra compare **Modalità prova**.
+4. Per toglierla da un dispositivo: apri il sito con `?tester=off`.
+
+- I fogli di prova hanno un tetto loro: **30 al giorno** (`DAILY_LIMIT_TESTER` in `wrangler.jsonc`), così una chiave
+  finita in mani sbagliate non può far salire troppo il conto di OpenAI. Se succede, cambia il segreto: i dispositivi
+  con la chiave vecchia tornano normali da soli (la pagina se ne accorge alla prima richiesta).
+- Se la chiave è sbagliata, alla prima generazione la pagina la dimentica e la scritta sparisce.
+
 ## 5. Prova vera, da iPhone (5 minuti)
 
 Apri l’indirizzo del sito in **Safari** sull’iPhone e controlla:
