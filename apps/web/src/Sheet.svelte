@@ -42,7 +42,7 @@
   /** what goes round: the photos, and on the style step the chosen style's sticker (a new style pops in, the old one out) */
   const items = $derived.by((): Item[] => {
     const list: Item[] = files.photos.map((p) => ({ id: p.id, src: files.url(p.id, p.blob), kind: 'photo' }));
-    if (app.step === 1) list.push({ id: `style-${app.style}`, src: `/styles/${app.style}.svg`, kind: 'style' });
+    if (app.step === 1) list.push({ id: `style-${app.style}`, src: `/styles/${app.style}.webp`, kind: 'style' });
     return list;
   });
   const n = $derived(items.length);

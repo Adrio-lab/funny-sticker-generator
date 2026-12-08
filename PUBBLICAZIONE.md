@@ -122,6 +122,6 @@ Se qualcosa non va: uno screenshot e due parole bastano.
 - Ogni push su `main` ripubblica il sito: si fa solo dopo un sì esplicito, come per Cutting Mat.
 - Log in diretta: `npx wrangler tail funny-sticker-generator` (dal PC, dopo `npx wrangler login`).
 - Tetti giornalieri (3 per visitatore, 50 per tutto il sito) in `wrangler.jsonc`, `vars`.
-- Gli esempi degli stili (`apps/web/public/styles/*.svg`) sono disegni provvisori: con la chiave attiva
-  conviene sostituirli con adesivi generati davvero (stessi nomi di file).
+- Gli esempi degli stili sono Boo nei quattro stili (`apps/web/public/styles/*.webp`, quadrati e trasparenti):
+  per cambiarli basta sostituire i file con gli stessi nomi.
 - Resta da decidere il **nome pubblico** (ora la pagina si chiama "Funny Sticker Generator").

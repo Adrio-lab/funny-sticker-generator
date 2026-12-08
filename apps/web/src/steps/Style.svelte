@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** Step 2: the style of the stickers. Meme is pre-selected and recommended; the step can be skipped. */
+  /** Step 2: the style of the stickers. Meme is pre-selected; the step can be skipped. */
   import { DEFAULT_STYLE, STYLES, type StyleId } from '@fsg/core';
   import { maker } from '../maker.svelte';
   import { app, go } from '../state.svelte';
@@ -22,10 +22,9 @@
   {#each STYLES as s, i (s.id)}
     <label class="style" class:on={app.style === s.id} style:--i={i}>
       <input type="radio" name="style" value={s.id} checked={app.style === s.id} onchange={() => (app.style = s.id as StyleId)} />
-      <img src="/styles/{s.id}.svg" alt="" width="72" height="72" />
+      <img src="/styles/{s.id}.webp" alt="" width="72" height="72" />
       <span class="name">{s.name}</span>
       <span class="hint">{s.hint}</span>
-      {#if s.id === DEFAULT_STYLE}<em>consigliato</em>{/if}
     </label>
   {/each}
 </div>
@@ -52,11 +51,6 @@
   .name { font-size: 18px; font-weight: 480; }
   .hint { font-size: 13px; font-weight: 330; line-height: 1.35; color: var(--muted); }
   .style.on .hint { color: #c9c9c4; }
-  em {
-    position: absolute; top: 10px; right: 10px; font-style: normal; font-family: var(--mono);
-    font-size: 11px; letter-spacing: 0.6px; text-transform: uppercase; padding: 3px 8px; border-radius: 50px;
-    background: var(--block-lime); color: var(--ink);
-  }
   @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
   @media (prefers-reduced-motion: reduce) { .style { animation: none; } }
 </style>
