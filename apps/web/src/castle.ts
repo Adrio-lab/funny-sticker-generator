@@ -12,14 +12,18 @@ const WHITE = '#ffffff';
 const SUN = '#F2B705';
 const FLAME = '#E4572E';
 const PURPLE = '#7B5CF0';
-/** each room: the wall (a pastel block of the app) and a deeper tint of it for things and words */
+/** a colour mixed with white: k = 0 keeps it, 1 is white */
+const soft = (hex: string, k: number) =>
+  '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + 255 * k).toString(16).padStart(2, '0')).join('');
+/** each room: the wall (a pastel block of the app, softened so Boo and the chandeliers stand out) and a deeper tint for things and words */
+const tint = (wall: string, deep: string) => [soft(wall, 0.5), soft(deep, 0.32)] as const;
 const ROOM = {
-  lilac: ['#c5b0f4', '#9f84ea'],
-  cream: ['#f4ecd6', '#dcc994'],
-  mint: ['#c8e6cd', '#8fc79c'],
-  coral: ['#f3c9b6', '#e59c7f'],
-  lime: ['#dceeb1', '#b0d06f'],
-} as const;
+  lilac: tint('#c5b0f4', '#9f84ea'),
+  cream: tint('#f4ecd6', '#dcc994'),
+  mint: tint('#c8e6cd', '#8fc79c'),
+  coral: tint('#f3c9b6', '#e59c7f'),
+  lime: tint('#dceeb1', '#b0d06f'),
+};
 type Room = keyof typeof ROOM;
 
 /** what a room draws on its wall: x is the room's left edge (px), t the time (s) for the little movements */
@@ -270,15 +274,58 @@ export function drawWall(g: Ctx, S: number, offset: number, ceiling: number, flo
   g.restore();
 }
 
-/** a chandelier, all geometry and all black, filling its spike's box exactly (what you see is what hurts) */
+/**
+ * A chandelier, all geometry and all black, filling its spike's box exactly (what you see is what hurts).
+ * A loose one trembles from the moment it appears, orange flames, its chain broken at the top, dust falling from the ceiling;
+ * it falls with its broken chain, then lies on the floor in pieces.
+ */
 export function drawChandelier(g: Ctx, S: number, s: Spike, ceiling: number, t: number) {
+  if (s.broken) return drawShards(g, S, s, t);
+  const drop = (s.drop ?? 0) * S;
+  const falling = drop > 0;
+  g.save();
+  if (s.falls) {
+    // the tremble: quick and small while it hangs, a slow spin once it lets go
+    const anchorX = (s.x + s.width / 2) * S, anchorY = ceiling * S;
+    if (!falling) {
+      g.translate(S * 0.006 * Math.sin(t * 47 + s.x * 30), S * 0.003 * Math.sin(t * 61));
+      g.translate(anchorX, anchorY);
+      g.rotate(0.05 * Math.sin(t * 38 + s.x * 9));
+      g.translate(-anchorX, -anchorY);
+      // dust falling from where it hangs
+      for (let k = 0; k < 3; k++) {
+        const p = (t * 1.6 + k / 3 + s.x) % 1;
+        circle(g, anchorX + S * 0.02 * Math.sin(k * 2.1 + p * 3), anchorY + S * (0.01 + p * 0.12), S * 0.004 * (1 - p), INK);
+      }
+    } else {
+      g.translate(0, drop);
+      const mid = (ceiling + s.length / 2) * S;
+      g.translate(anchorX, mid);
+      g.rotate(Math.min(0.5, drop / S) * 0.35 * Math.sin(s.x * 13));
+      g.translate(-anchorX, -mid);
+    }
+  }
+  drawHanging(g, S, s, ceiling, t);
+  g.restore();
+}
+
+function drawHanging(g: Ctx, S: number, s: Spike, ceiling: number, t: number) {
   const left = s.x * S, w = s.width * S, cx = left + w / 2;
   const top = ceiling * S, bottom = (ceiling + s.length) * S;
   const bh = Math.min(s.length * 0.55, 0.11) * S;
   const body = bottom - bh;
-  // the chain: a line of beads
-  box(g, cx - S * 0.0025, top, S * 0.005, body + bh * 0.45 - top, INK);
-  for (let y = top + S * 0.02; y < body + bh * 0.3; y += S * 0.028) circle(g, cx, y, S * 0.0065, INK);
+  // the chain: a line of beads (a loose one: broken at the top, a gap and an open link)
+  const from = s.falls ? top + S * 0.035 : top;
+  box(g, cx - S * 0.0025, from, S * 0.005, body + bh * 0.45 - from, INK);
+  for (let y = top + S * 0.02; y < body + bh * 0.3; y += S * 0.028) if (!s.falls || y > from) circle(g, cx, y, S * 0.0065, INK);
+  if (s.falls) {
+    box(g, cx - S * 0.0025, top, S * 0.005, S * 0.014, INK);
+    g.strokeStyle = INK;
+    g.lineWidth = Math.max(1, S * 0.004);
+    g.beginPath();
+    g.arc(cx, from - S * 0.002, S * 0.008, Math.PI * 0.15, Math.PI * 0.85, true);
+    g.stroke();
+  }
   // the bar, the bowl under it, the drop at the bottom
   const barY = body + bh * 0.42;
   box(g, left, barY, w, bh * 0.13, INK, bh * 0.06);
@@ -292,6 +339,41 @@ export function drawChandelier(g: Ctx, S: number, s: Spike, ceiling: number, t: 
     const x = left + w * k;
     const ch = i === 0 || i === 3 ? bh * 0.24 : bh * 0.18;
     box(g, x - w * 0.035, barY - ch, w * 0.07, ch, INK, w * 0.01);
-    flicker(g, x, barY - ch - bh * 0.09, bh * 0.065, t, i + s.x * 10, INK);
+    flicker(g, x, barY - ch - bh * 0.09, bh * (s.falls ? 0.085 : 0.065), t, i + s.x * 10, s.falls ? FLAME : INK); // a loose one: orange flames, at a glance
   });
+}
+
+/** a chandelier in pieces on the floor: the bowl cracked in two, candles lying down, shards around (flames out) */
+function drawShards(g: Ctx, S: number, s: Spike, t: number) {
+  const w = s.width * S, cx = (s.x + s.width / 2) * S;
+  const floor = (s.length + (s.drop ?? 0) + 0.07) * S; // its bottom lay on the floor
+  const r = w * 0.3;
+  g.save();
+  // the two halves of the bowl, tipped apart
+  for (const side of [-1, 1]) {
+    g.save();
+    g.translate(cx + side * r * 0.7, floor);
+    g.rotate(side * 0.5);
+    g.fillStyle = INK;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.arc(0, 0, r, side < 0 ? Math.PI / 2 : 0, side < 0 ? Math.PI : Math.PI / 2);
+    g.closePath();
+    g.fill();
+    g.restore();
+  }
+  // the bar, snapped, and the candles lying around
+  box(g, cx - w * 0.55, floor - S * 0.012, w * 0.4, S * 0.012, INK, S * 0.004);
+  box(g, cx + w * 0.2, floor - S * 0.012, w * 0.36, S * 0.012, INK, S * 0.004);
+  [-0.85, -0.6, 0.65, 0.95].forEach((k) => box(g, cx + k * w - w * 0.06, floor - w * 0.07, w * 0.12, w * 0.07, INK, w * 0.01));
+  // shards: little black triangles thrown about
+  const pieces = [-1.1, -0.75, -0.3, 0.15, 0.45, 0.8, 1.2];
+  pieces.forEach((k, i) => {
+    const x = cx + k * w, sz = S * (0.012 + 0.006 * ((i * 7) % 3));
+    tri(g, [x - sz, floor, x + sz * 0.3, floor - sz * 1.6, x + sz, floor], INK);
+  });
+  // a last wisp of smoke from a candle
+  const p = (t * 0.7 + s.x) % 1;
+  circle(g, cx + w * 0.65 + S * 0.01 * Math.sin(p * 6), floor - w * 0.1 - S * 0.06 * p, S * 0.007 * (1 - p), soft(INK, 0.6));
+  g.restore();
 }

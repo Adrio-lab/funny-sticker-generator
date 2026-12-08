@@ -5,6 +5,8 @@
  * Chandeliers hang from the ceiling and come from the right: dip under them.
  * (In the code they are still "spikes": anything hanging that Boo must not touch.) The first seconds are free,
  * then the spikes come faster and closer. The score grows evenly with the time survived.
+ * Now and then a chandelier trembles from the moment it appears: it falls as it comes close and shatters on the floor.
+ * That one must not be dipped under (it would land on Boo): stay up and it falls past.
  *
  * Everything is in fractions of the (square) play area: x from the left, y from the top, 0…1.
  */
@@ -15,6 +17,13 @@ export interface Spike {
   width: number;
   /** how far it hangs down from the ceiling, chain and candles included */
   length: number;
+  /** a loose one: trembles, falls when it comes close, shatters on the floor */
+  falls?: boolean;
+  /** how far it has fallen, and how fast */
+  drop?: number;
+  fallV?: number;
+  /** on the floor in pieces: harmless */
+  broken?: boolean;
 }
 
 export interface Run {
@@ -41,13 +50,19 @@ export const RUN = {
   kick: 1.75,
   /** seconds without spikes at the start */
   grace: 5,
-  startSpeed: 0.42,
-  maxSpeed: 1.05,
+  startSpeed: 0.546,
+  maxSpeed: 1.365,
   /** speed added each second after the grace time (full speed about 50 s later) */
-  speedUp: 0.0125,
+  speedUp: 0.01625,
   /** after this many seconds past the grace time, spikes are as close and long as they get */
   hardAfter: 60,
   pointsPerSecond: 10,
+  /** loose chandeliers: only after this many seconds past the grace time, and this often */
+  fallsAfter: 12,
+  fallsChance: 0.22,
+  /** a loose one lets go this many seconds before it would be right above Boo, and falls this fast */
+  fallLead: 0.9,
+  gravity: 1,
 } as const;
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -76,12 +91,16 @@ export function reach(s: Spike, x: number): number {
 
 /** does a spike touch Boo? A forgiving box: a bit smaller than the drawing */
 export function hits(r: Run, s: Spike): boolean {
+  if (s.broken) return false;
   const pad = RUN.booSize * 0.18;
   const left = RUN.booX + pad;
   const right = RUN.booX + RUN.booSize - pad;
   const top = r.y + pad;
+  const bottom = r.y + RUN.booSize - pad;
   if (s.x > right || s.x + s.width < left) return false;
-  for (let i = 0; i <= 4; i++) if (reach(s, lerp(left, right, i / 4)) > top) return true;
+  const drop = s.drop ?? 0;
+  if (RUN.ceiling + drop > bottom) return false; // fallen below Boo
+  for (let i = 0; i <= 4; i++) if (reach(s, lerp(left, right, i / 4)) + drop > top) return true;
   return false;
 }
 
@@ -105,13 +124,32 @@ export function step(r: Run, dt: number, random: () => number = Math.random): vo
   }
 
   // the spikes come from the right, closer and longer as it gets harder
-  for (const s of r.spikes) s.x -= r.speed * dt;
+  for (const s of r.spikes) {
+    s.x -= r.speed * dt;
+    if (!s.falls || s.broken) continue;
+    // a loose one lets go when it is fallLead seconds away from Boo, and shatters when it hits the floor
+    const ahead = s.x + s.width / 2 - (RUN.booX + RUN.booSize / 2);
+    if (s.fallV === undefined && ahead < r.speed * RUN.fallLead) s.fallV = 0;
+    if (s.fallV !== undefined) {
+      s.fallV += RUN.gravity * dt;
+      s.drop = (s.drop ?? 0) + s.fallV * dt;
+      if (RUN.ceiling + s.drop + s.length >= RUN.floor) {
+        s.drop = RUN.floor - RUN.ceiling - s.length;
+        s.broken = true;
+      }
+    }
+  }
   r.spikes = r.spikes.filter((s) => s.x + s.width > -0.05);
   if (r.t >= RUN.grace) {
     // counted in time, not distance: Boo always has time to float back up before the next one (a dip lasts ~1 s)
     r.gap -= dt;
     if (r.gap <= 0) {
-      r.spikes.push({ x: 1.02, width: lerp(0.11, 0.16, random()), length: lerp(0.18, lerp(0.26, 0.35, d), random()) });
+      const s: Spike = { x: 1.02, width: lerp(0.11, 0.16, random()), length: lerp(0.18, lerp(0.26, 0.35, d), random()) };
+      if (r.t - RUN.grace >= RUN.fallsAfter && random() < RUN.fallsChance) {
+        s.falls = true;
+        s.drop = 0;
+      }
+      r.spikes.push(s);
       r.gap = lerp(lerp(1.9, 1.25, d), lerp(3, 1.8, d), random());
     }
   }

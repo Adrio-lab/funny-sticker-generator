@@ -78,7 +78,7 @@ describe('Boo scende', () => {
       // tap so that Boo is at its lowest (half a dip after the tap) when the chandelier is right above it
       const next = r.spikes.find((s) => s.x + s.width > RUN.booX);
       const lowestIn = RUN.kick / RUN.lift;
-      if (next && next.x + next.width / 2 - (RUN.booX + RUN.booSize / 2) < r.speed * lowestIn) tap(r);
+      if (next && !next.falls && next.x + next.width / 2 - (RUN.booX + RUN.booSize / 2) < r.speed * lowestIn) tap(r);
       step(r, 1 / 60, () => 0.999);
     }
     expect(r.over).toBe(false);
@@ -95,5 +95,40 @@ describe('Boo scende', () => {
     expect(hits(r, { x: 0.8, width: 0.1, length: 0.3 })).toBe(false);
     r.y = 0.6;
     expect(hits(r, { x: RUN.booX, width: 0.1, length: 0.3 })).toBe(false);
+  });
+
+  it('a loose chandelier falls past Boo if it stays up, and lands on Boo if it dips as usual', () => {
+    const loose = () => ({ x: 1.02, width: 0.16, length: 0.3, falls: true, drop: 0 });
+    const run = (dip: boolean) => {
+      const r = newRun();
+      r.t = RUN.grace + 20;
+      r.gap = 99;
+      const s = loose();
+      r.spikes = [s];
+      for (let i = 0; i < 5 * 60 && !r.over; i++) {
+        if (dip && s.x + s.width / 2 - (RUN.booX + RUN.booSize / 2) < r.speed * (RUN.kick / RUN.lift)) tap(r);
+        step(r, 1 / 60);
+      }
+      return { r, s };
+    };
+    const up = run(false);
+    expect(up.r.over).toBe(false);
+    expect(up.s.broken).toBe(true);
+    expect(run(true).r.over).toBe(true);
+  });
+
+  it('loose chandeliers come only later in the game', () => {
+    const r = newRun();
+    const seen = (seconds: number) => {
+      let any = false;
+      for (let i = 0; i < seconds * 60; i++) {
+        step(r, 1 / 60, () => 0.01);
+        r.over = false; // keep going whatever happens: only the spawning matters here
+        any ||= r.spikes.some((s) => s.falls);
+      }
+      return any;
+    };
+    expect(seen(RUN.grace + RUN.fallsAfter - 0.5)).toBe(false);
+    expect(seen(5)).toBe(true);
   });
 });

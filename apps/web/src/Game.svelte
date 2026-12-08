@@ -4,8 +4,9 @@
    * look in castle.ts). Space bar on a computer, a tap anywhere on a phone: Boo drops from the ceiling under the
    * chandeliers and floats back up. The stickers wait for the end of a round (play.over): then "Vedi i tuoi adesivi".
    *
-   * The little things that make it feel alive: Boo stretches when it dives and squashes when it lands, leaves a trail,
-   * "Che pelo!" for a close shave, a pop every 100 points, "Nuovo record!", a shake when it hits.
+   * The little things that make it feel alive: Boo stretches when it dives and squashes when it lands, leaves a light ghosting behind,
+   * "Che pelo!" for a close shave, a pop every 100 points, "Nuovo record!", a shake when it hits;
+   * the first loose chandelier of a round is announced ("Questo cade: resta su!") and each one shakes the room as it shatters.
    */
   import { newRun, RUN, score, step, tap, type Spike } from '@fsg/core';
   import { onMount } from 'svelte';
@@ -16,6 +17,9 @@
 
   const BEST_KEY = 'fsg-best';
   const PURPLE = '#7B5CF0';
+  const FLAME = '#E4572E';
+  /** the ghosting: how far behind (s) each faint copy of Boo is */
+  const GHOSTING = [0.05, 0.1, 0.15, 0.2];
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -55,8 +59,11 @@
     // ---- the juice
     type Pop = { text: string; x: number; y: number; born: number; color: string; size: number };
     let pops: Pop[] = [];
-    type Dot = { x: number; y: number; born: number; r: number };
-    let trail: Dot[] = [];
+    /** where Boo was lately (for the ghosting: faint copies of it left behind as the castle slides) */
+    let past: { y: number; tilt: number; at: number }[] = [];
+    /** loose chandeliers: the first of a round is announced; each one that shatters shakes the room a little */
+    let warned = false;
+    const shattered = new WeakSet<Spike>();
     /** Boo's squash and stretch (−: squashed, +: stretched), the shake of a crash */
     let squash = 0;
     let shake = 0;
@@ -73,6 +80,8 @@
         toBeat = best;
         beatenAt = 0;
         pops = [];
+        past = [];
+        warned = false;
         return;
       }
       const wasUp = run.vy === 0;
@@ -119,28 +128,37 @@
       drawWall(g, S, wall, RUN.ceiling, RUN.floor, still ? 0 : clock);
       for (const s of run.spikes) drawChandelier(g, S, s, RUN.ceiling, still ? 0 : clock);
 
-      // the trail: little purple dots left behind on the way down
-      for (const d of trail) {
-        const age = (clock - d.born) / 0.5;
-        g.globalAlpha = Math.max(0, 0.45 * (1 - age));
-        g.fillStyle = PURPLE;
-        g.beginPath();
-        g.arc(d.x * S, d.y * S, d.r * S * (1 - age * 0.5), 0, Math.PI * 2);
-        g.fill();
-      }
-      g.globalAlpha = 1;
-
-      // Boo: stretched on the way down, squashed when it lands, tilted with its speed; spinning when it is hit
+      // Boo, white: stretched on the way down, squashed when it lands, tilted with its speed; spinning when it is hit
       const h = RUN.booSize * S;
       const w = (h * BOX[2]) / BOX[3];
+      const drawBoo = (x: number, y: number, tilt: number, sq: number) => {
+        g.save();
+        g.translate(x, y + h / 2);
+        g.rotate(tilt);
+        g.scale(1 - sq * 0.6, 1 + sq);
+        g.scale(w / BOX[2], h / BOX[3]);
+        g.translate(-BOX[0] - BOX[2] / 2, -BOX[1] - BOX[3] / 2);
+        g.fill(ghost);
+        g.restore();
+      };
+      const booX = (RUN.booX + RUN.booSize / 2) * S;
+      // the ghosting: a few faint copies where Boo was, left behind as the castle slides by
+      if (!still) {
+        g.fillStyle = '#ffffff';
+        for (const [i, lag] of GHOSTING.entries()) {
+          const then = past.find((p) => clock - p.at >= lag);
+          if (!then) break;
+          g.globalAlpha = 0.3 - i * 0.07;
+          drawBoo(booX - run.speed * lag * S * 0.5, then.y * S, then.tilt, 0);
+        }
+        g.globalAlpha = 1;
+      }
       g.save();
-      g.translate((RUN.booX + RUN.booSize / 2) * S, run.y * S + h / 2);
-      g.rotate(run.over ? 0.6 : Math.max(-0.3, Math.min(0.3, run.vy * 0.18)));
-      g.scale(1 - squash * 0.6, 1 + squash);
-      g.scale(w / BOX[2], h / BOX[3]);
-      g.translate(-BOX[0] - BOX[2] / 2, -BOX[1] - BOX[3] / 2);
-      g.fillStyle = PURPLE;
-      g.fill(ghost);
+      g.shadowColor = 'rgba(29, 29, 27, 0.3)';
+      g.shadowBlur = S * 0.02;
+      g.shadowOffsetY = S * 0.006;
+      g.fillStyle = '#ffffff';
+      drawBoo(booX, run.y * S, run.over ? 0.6 : Math.max(-0.3, Math.min(0.3, run.vy * 0.18)), squash);
       g.restore();
 
       // the score on a white pill, top right; the record under it
@@ -230,15 +248,31 @@
       if (wasDown && run.vy === 0 && run.y === RUN.ceiling) squash = -0.18;
       squash *= Math.exp(-dt * 9);
 
-      // the trail on the way down
-      if (!run.over && run.vy > 0.25 && !still) trail.push({ x: RUN.booX + RUN.booSize * 0.35, y: run.y + RUN.booSize * 0.3, born: clock, r: 0.012 + Math.random() * 0.01 });
-      for (const d of trail) d.x -= run.speed * dt;
-      trail = trail.filter((d) => clock - d.born < 0.5);
+      // where Boo was, newest first, for the ghosting
+      if (!run.over) {
+        past.unshift({ y: run.y, tilt: Math.max(-0.3, Math.min(0.3, run.vy * 0.18)), at: clock });
+        past = past.filter((p) => clock - p.at <= GHOSTING[GHOSTING.length - 1] + 0.05);
+      }
+
+      // a loose chandelier: announced the first time in a round; a little shake when it shatters
+      for (const s of run.spikes) {
+        if (!s.falls) continue;
+        if (!warned && s.x < 0.92) {
+          warned = true;
+          pop('Questo cade: resta su!', 0.55, 0.5, FLAME, 0.055);
+        }
+        if (s.broken && !shattered.has(s)) {
+          shattered.add(s);
+          shake = Math.max(shake, 0.45);
+          pop('Crash!', s.x + s.width / 2, RUN.floor - 0.1, INK, 0.06);
+        }
+      }
 
       // close shaves: how near each chandelier came while it was over Boo
       const booTop = run.y + RUN.booSize * 0.18;
       for (const s of run.spikes) {
         const over = s.x < RUN.booX + RUN.booSize && s.x + s.width > RUN.booX;
+        if (s.falls) continue;
         if (over) shave.set(s, Math.min(shave.get(s) ?? 1, booTop - (RUN.ceiling + s.length)));
         else if (s.x + s.width <= RUN.booX && shave.has(s)) {
           if ((shave.get(s) ?? 1) < 0.035 && !run.over) pop('Che pelo!', RUN.booX + 0.2, run.y + 0.25, PURPLE, 0.06);
