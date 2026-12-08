@@ -73,6 +73,28 @@ describe('cutSheet', () => {
     expect(out[1].x).toBeGreaterThanOrEqual(100);
   });
 
+  it('keeps tall stickers whole when the model drew two rows instead of three (no grid line through them)', () => {
+    const s = sheet();
+    // six stickers, 70 wide and 130 tall, on two rows: each one crosses a grid line
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) s.box(c * 100 + 15, r * 150 + 10, 70, 130);
+    const out = cutSheet(s.p);
+    expect(out).toHaveLength(6);
+    for (const x of out) expect([x.width, x.height]).toEqual([74, 134]);
+    expect(out.map((x) => [x.x, x.y])).toEqual([[13, 8], [113, 8], [213, 8], [13, 158], [113, 158], [213, 158]]);
+  });
+
+  it('cuts along the grid only the piece where two stickers touch; the others stay whole', () => {
+    const s = sheet();
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) s.box(c * 100 + 15, r * 150 + 10, 70, 130);
+    s.box(80, 60, 40, 10); // the first two stuck together
+    const out = cutSheet(s.p);
+    // the stuck piece (side by side) is cut on the column line only: still six stickers, all whole in height
+    expect(out).toHaveLength(6);
+    expect(out.every((x) => x.height >= 130)).toBe(true); // the cut bits have no margin: 130, the others 134
+    expect(out[0].x + out[0].width).toBeLessThanOrEqual(100);
+    expect(out[1].x).toBeGreaterThanOrEqual(100);
+  });
+
   it('returns nothing for an empty sheet', () => {
     expect(cutSheet(sheet().p)).toEqual([]);
   });

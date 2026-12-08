@@ -4,7 +4,10 @@
  *
  * 1. every pixel with some opacity belongs to a piece; pieces are the 4-connected islands;
  * 2. big islands are stickers; tiny ones close to a sticker (confetti, dots) join it, the rest are dust;
- * 3. if that does not give a sensible number of stickers (two touching, for example), cut along the grid instead.
+ * 3. the stickers are cut as they are, even when the model did not keep to the grid (six tall stickers on two rows,
+ *    say): a grid line never goes through a sticker that is alone;
+ * 4. a piece that is clearly several stickers stuck together (much bigger than the others, or two cells across)
+ *    is cut along the grid, that piece only; with too few pieces to make sense, the whole sheet is.
  */
 import type { Pixels } from './pixels';
 
@@ -124,20 +127,32 @@ export function cutSheet(p: Pixels, o: CutOptions = {}): CutSticker[] {
       best.y1 = Math.max(best.y1, s.y1);
     }
   }
-  const tooWide = groups.some((g) => g.x1 - g.x0 > (p.width / cols) * 1.3 || g.y1 - g.y0 > (p.height / rows) * 1.3);
-  if (groups.length >= Math.ceil((cols * rows) / 2) && groups.length <= cols * rows && !tooWide) {
-    // reading order: by grid row, then left to right
-    const rowOf = (g: Island) => Math.floor(((g.y0 + g.y1) / 2 / p.height) * rows);
-    groups.sort((a, b) => rowOf(a) - rowOf(b) || a.x0 - b.x0);
-    return groups.map((g) => crop(p, label, g.ids, g.x0, g.y0, g.x1, g.y1, solid));
+  if (groups.length < Math.ceil((cols * rows) / 2)) return cutByGrid(p, label, new Set(list.filter((i) => i.size >= 12).map((i) => i.id)), cols, rows, solid);
+
+  // stuck together: much bigger than the typical sticker of this sheet, or two whole cells across
+  const cw = p.width / cols, ch = p.height / rows;
+  // the typical sticker of this sheet (the model may draw them bigger or smaller than a cell)
+  const median = (v: number[]) => v.sort((a, b) => a - b)[Math.floor(v.length / 2)];
+  const mw = median(groups.map((g) => g.x1 - g.x0 + 1));
+  const mh = median(groups.map((g) => g.y1 - g.y0 + 1));
+  const pieces: CutSticker[] = [];
+  for (const g of groups) {
+    const w = g.x1 - g.x0 + 1, h = g.y1 - g.y0 + 1;
+    const big = w * h > mw * mh * 1.8;
+    // too wide: side by side, cut on the column lines only; too tall: one above the other, on the row lines only
+    const wide = w > cw * 1.9 || (big && w > mw * 1.5);
+    const tall = h > ch * 1.9 || (big && h > mh * 1.5);
+    if (wide || tall) pieces.push(...cutByGrid(p, label, g.ids, wide ? cols : 1, tall ? rows : 1, solid));
+    else pieces.push(crop(p, label, g.ids, g.x0, g.y0, g.x1, g.y1, solid));
   }
-  return cutByGrid(p, label, list, cols, rows, solid);
+  // reading order: by grid row, then left to right
+  const rowOf = (s: CutSticker) => Math.floor(((s.y + s.height / 2) / p.height) * rows);
+  return pieces.sort((a, b) => rowOf(a) - rowOf(b) || a.x - b.x).slice(0, cols * rows);
 }
 
-/** Fallback: one sticker per grid cell, cropped to what is opaque in it. */
-function cutByGrid(p: Pixels, label: Int32Array, list: Island[], cols: number, rows: number, solid: number): CutSticker[] {
+/** Fallback: one sticker per grid cell, cropped to what is opaque in it (of the given islands). */
+function cutByGrid(p: Pixels, label: Int32Array, all: Set<number>, cols: number, rows: number, solid: number): CutSticker[] {
   const out: CutSticker[] = [];
-  const all = new Set(list.filter((i) => i.size >= 12).map((i) => i.id));
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const cx0 = Math.round((c * p.width) / cols);

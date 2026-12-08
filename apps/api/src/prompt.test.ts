@@ -7,6 +7,8 @@ describe('stickerPrompt', () => {
     for (const id of STYLE_IDS) {
       const p = stickerPrompt(id);
       expect(p).toContain('griglia 3×3');
+      expect(p).toContain('tre righe e tre colonne');
+      expect(p).toContain('ogni adesivo sta tutto dentro la sua cella');
       expect(p).toContain('trasparente');
       expect(p).toContain('bordo bianco spesso');
       expect(p).toContain('Nessun adesivo tocca');
