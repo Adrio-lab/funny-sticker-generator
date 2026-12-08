@@ -5,10 +5,13 @@
    * stickers → the real ones, the ones not chosen for download barely visible.
    * While the photos are being picked and the style chosen (first two steps), they float in a slow circle instead;
    * on the style step the chosen style's sticker joins the circle, like the ingredients of a recipe.
+   * While the stickers are being made: the little game (Game.svelte).
    */
   import { untrack } from 'svelte';
   import { scale } from 'svelte/transition';
   import { files } from './files.svelte';
+  import Game from './Game.svelte';
+  import { maker } from './maker.svelte';
   import { app } from './state.svelte';
 
   type Cell = { key: string; src: string | null; kind: 'empty' | 'photo' | 'sticker'; off?: boolean };
@@ -89,7 +92,10 @@
   );
 </script>
 
-{#if orbit}
+{#if !app.intro && app.step === 2 && maker.making}
+  <!-- while the stickers are being made: a little game instead of the waiting sheet -->
+  <Game />
+{:else if orbit}
   <div class="sheet orbit" role="img" aria-label={label} style:--r={radius} style:--s={size}>
     <div class="path" aria-hidden="true"></div>
     {#each items as it, i (it.id)}

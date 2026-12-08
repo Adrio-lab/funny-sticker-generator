@@ -1,0 +1,117 @@
+/**
+ * "Boo scende": the little game while the stickers are being made. Pure rules, no drawing.
+ *
+ * Boo hangs from the ceiling; a tap (or the space bar) sends it down, and it floats back up on its own.
+ * Spikes hang from the ceiling and come from the right: dip under them. The first seconds are free,
+ * then the spikes come faster and closer. The score grows evenly with the time survived.
+ *
+ * Everything is in fractions of the (square) play area: x from the left, y from the top, 0…1.
+ */
+
+export interface Spike {
+  /** left edge */
+  x: number;
+  width: number;
+  /** how far it hangs down from the ceiling */
+  length: number;
+}
+
+export interface Run {
+  /** seconds played */
+  t: number;
+  /** Boo's top edge, and its speed (down is positive) */
+  y: number;
+  vy: number;
+  speed: number;
+  spikes: Spike[];
+  /** distance left before the next spike */
+  gap: number;
+  over: boolean;
+}
+
+export const RUN = {
+  booX: 0.18,
+  booSize: 0.15,
+  ceiling: 0.07,
+  floor: 0.95,
+  /** pulls Boo back up to the ceiling */
+  lift: 3.4,
+  /** the push down of a tap: Boo dips about kick² / (2 · lift) ≈ 0.45 */
+  kick: 1.75,
+  /** seconds without spikes at the start */
+  grace: 5,
+  startSpeed: 0.42,
+  maxSpeed: 1.05,
+  /** speed added each second after the grace time (full speed about 50 s later) */
+  speedUp: 0.0125,
+  /** after this many seconds past the grace time, spikes are as close and long as they get */
+  hardAfter: 60,
+  pointsPerSecond: 10,
+} as const;
+
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+
+export const newRun = (): Run => ({ t: 0, y: RUN.ceiling, vy: 0, speed: RUN.startSpeed, spikes: [], gap: 0, over: false });
+
+/** 0 during the grace time, up to 1 when the game is as hard as it gets */
+export const difficulty = (r: Run) => Math.min(1, Math.max(0, (r.t - RUN.grace) / RUN.hardAfter));
+
+/** grows evenly with the time survived */
+export const score = (r: Run) => Math.floor(r.t * RUN.pointsPerSecond + 1e-6);
+
+/** a tap: down from the ceiling (only from up there, like a jump only from the ground) */
+export function tap(r: Run): void {
+  if (r.over || r.y > RUN.ceiling + 0.02) return;
+  r.vy = RUN.kick;
+}
+
+/** how far a spike reaches down at a given x (it is a triangle hanging from the ceiling) */
+export function reach(s: Spike, x: number): number {
+  const half = s.width / 2;
+  const off = Math.abs(x - (s.x + half));
+  return off >= half ? 0 : RUN.ceiling + s.length * (1 - off / half);
+}
+
+/** does a spike touch Boo? A forgiving box: a bit smaller than the drawing */
+export function hits(r: Run, s: Spike): boolean {
+  const pad = RUN.booSize * 0.18;
+  const left = RUN.booX + pad;
+  const right = RUN.booX + RUN.booSize - pad;
+  const top = r.y + pad;
+  if (s.x > right || s.x + s.width < left) return false;
+  for (let i = 0; i <= 4; i++) if (reach(s, lerp(left, right, i / 4)) > top) return true;
+  return false;
+}
+
+/** Moves the game on by dt seconds. `random` gives numbers in [0, 1), so tests can fix it. */
+export function step(r: Run, dt: number, random: () => number = Math.random): void {
+  if (r.over) return;
+  r.t += dt;
+  const d = difficulty(r);
+  r.speed = Math.min(RUN.maxSpeed, RUN.startSpeed + RUN.speedUp * Math.max(0, r.t - RUN.grace));
+
+  // Boo: pushed down by a tap, pulled back up to the ceiling
+  r.vy -= RUN.lift * dt;
+  r.y += r.vy * dt;
+  if (r.y <= RUN.ceiling) {
+    r.y = RUN.ceiling;
+    r.vy = 0;
+  }
+  if (r.y + RUN.booSize >= RUN.floor) {
+    r.y = RUN.floor - RUN.booSize;
+    r.vy = Math.min(r.vy, 0);
+  }
+
+  // the spikes come from the right, closer and longer as it gets harder
+  for (const s of r.spikes) s.x -= r.speed * dt;
+  r.spikes = r.spikes.filter((s) => s.x + s.width > -0.05);
+  if (r.t >= RUN.grace) {
+    r.gap -= r.speed * dt;
+    if (r.gap <= 0) {
+      r.spikes.push({ x: 1.02, width: lerp(0.08, 0.13, random()), length: lerp(0.18, lerp(0.26, 0.36, d), random()) });
+      r.gap = lerp(lerp(0.8, 0.45, d), lerp(1.35, 0.75, d), random());
+    }
+  }
+
+  if (r.spikes.some((s) => hits(r, s))) r.over = true;
+}

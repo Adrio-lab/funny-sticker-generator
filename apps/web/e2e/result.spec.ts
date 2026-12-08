@@ -27,8 +27,17 @@ test('Crea: waits with the ring, sends photos and style, cuts nine stickers, all
   expect(sent.match(/name="image"/g)).toHaveLength(2);
   expect(sent).toMatch(/name="style"\r\n\r\nkawaii\r\n/);
 
+  // while waiting: Boo's little game instead of the sheet; the space bar plays, it does not scroll the page
+  const game = page.getByRole('img', { name: /Minigioco mentre aspetti/ });
+  await expect(game).toBeVisible();
+  await page.keyboard.press('Space');
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  // Annulla still works as a button, it is not a tap of the game
+  await expect(page.getByRole('button', { name: 'Annulla' })).toBeEnabled();
+
   await server.release({ b64: await sheetB64(page), remaining: '2' });
   await expect(heading(page, 'I tuoi adesivi')).toBeVisible();
+  await expect(game).toHaveCount(0);
   await expect(tiles(page)).toHaveCount(9);
   for (const t of await tiles(page).all()) await expect(t).toBeChecked();
   await expect(page.getByRole('button', { name: /9 adesivi scelti/ })).toBeVisible();
