@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { difficulty, hits, newRun, reach, RUN, score, step, tap } from './run';
+import { difficulty, hits, newRun, reach, RUN, score, type Spike, step, tap } from './run';
 
 const play = (seconds: number, r = newRun(), random = () => 0.5) => {
   for (let i = 0; i < seconds * 60; i++) step(r, 1 / 60, random);
@@ -98,7 +98,7 @@ describe('Boo scende', () => {
   });
 
   it('a loose chandelier falls past Boo if it stays up, and lands on Boo if it dips as usual', () => {
-    const loose = () => ({ x: 1.02, width: 0.16, length: 0.3, falls: true, drop: 0 });
+    const loose = (): Spike => ({ x: 1.02, width: 0.16, length: 0.3, falls: true, drop: 0 });
     const run = (dip: boolean) => {
       const r = newRun();
       r.t = RUN.grace + 20;
