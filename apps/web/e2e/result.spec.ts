@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { fakeServer, photos, sheetB64 } from './helpers';
+import { fakeServer, photos, reveal, sheetB64 } from './helpers';
 
 const heading = (page: Page, name: string) => page.getByRole('heading', { name });
 const tiles = (page: Page) => page.getByRole('group', { name: 'Adesivi' }).getByRole('checkbox');
@@ -36,6 +36,12 @@ test('Crea: waits with the ring, sends photos and style, cuts nine stickers, all
   await expect(page.getByRole('button', { name: 'Annulla' })).toBeEnabled();
 
   await server.release({ b64: await sheetB64(page), remaining: '2' });
+  // ready: the ring is full and purple, but nothing jumps: the stickers wait for the end of the game
+  await expect(heading(page, 'Sono pronti!')).toBeVisible();
+  await expect(status).toContainText('100%');
+  await expect(game).toBeVisible();
+  await expect(page.getByText('Finisci la partita e li vedi.')).toBeVisible();
+  await reveal(page);
   await expect(heading(page, 'I tuoi adesivi')).toBeVisible();
   await expect(game).toHaveCount(0);
   await expect(tiles(page)).toHaveCount(9);
@@ -76,6 +82,7 @@ test('the big view shows one sticker and downloads it', async ({ page }) => {
   await toStyle(page, 1);
   await page.getByRole('button', { name: 'Crea gli adesivi' }).click();
   await server.release({ b64: await sheetB64(page), remaining: '1' });
+  await reveal(page);
   await page.getByRole('button', { name: 'Guarda l’adesivo 3 in grande' }).click();
   const dialog = page.getByRole('dialog', { name: 'Adesivo in grande' });
   await expect(dialog).toBeVisible();
@@ -106,6 +113,7 @@ test('Rifalli that fails keeps the stickers already made; a short sheet says so'
   await toStyle(page, 1);
   await page.getByRole('button', { name: 'Crea gli adesivi' }).click();
   await server.release({ b64: await sheetB64(page, 8), remaining: '2' });
+  await reveal(page);
   await expect(tiles(page)).toHaveCount(8);
   await expect(page.getByText('Ne ho ritagliati 8.')).toBeVisible();
 
@@ -116,6 +124,7 @@ test('Rifalli that fails keeps the stickers already made; a short sheet says so'
 
   await page.getByRole('button', { name: 'Rifalli' }).click();
   await server.release({ b64: await sheetB64(page, 9), remaining: '0' });
+  await reveal(page);
   await expect(tiles(page)).toHaveCount(9);
   await expect(page.getByText('Per oggi hai finito: riprova domani.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Rifalli' })).toBeDisabled();
@@ -131,5 +140,6 @@ test('Annulla stops waiting and leaves a way to start again', async ({ page }) =
   await expect(page.getByText('Non li ho ancora creati')).toBeVisible();
   await page.getByRole('button', { name: 'Crea gli adesivi' }).click();
   await server.release({ b64: await sheetB64(page), remaining: '1' });
+  await reveal(page);
   await expect(tiles(page)).toHaveCount(9);
 });

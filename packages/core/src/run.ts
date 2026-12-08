@@ -1,8 +1,9 @@
 /**
  * "Boo scende": the little game while the stickers are being made. Pure rules, no drawing.
  *
- * Boo hangs from the ceiling; a tap (or the space bar) sends it down, and it floats back up on its own.
- * Spikes hang from the ceiling and come from the right: dip under them. The first seconds are free,
+ * Boo hangs from the ceiling of a castle; a tap (or the space bar) sends it down, and it floats back up on its own.
+ * Chandeliers hang from the ceiling and come from the right: dip under them.
+ * (In the code they are still "spikes": anything hanging that Boo must not touch.) The first seconds are free,
  * then the spikes come faster and closer. The score grows evenly with the time survived.
  *
  * Everything is in fractions of the (square) play area: x from the left, y from the top, 0…1.
@@ -12,7 +13,7 @@ export interface Spike {
   /** left edge */
   x: number;
   width: number;
-  /** how far it hangs down from the ceiling */
+  /** how far it hangs down from the ceiling, chain and candles included */
   length: number;
 }
 
@@ -24,7 +25,7 @@ export interface Run {
   vy: number;
   speed: number;
   spikes: Spike[];
-  /** distance left before the next spike */
+  /** seconds left before the next spike */
   gap: number;
   over: boolean;
 }
@@ -65,11 +66,12 @@ export function tap(r: Run): void {
   r.vy = RUN.kick;
 }
 
-/** how far a spike reaches down at a given x (it is a triangle hanging from the ceiling) */
+/**
+ * How far a spike reaches down at a given x. A chandelier: its whole width reaches the bottom of its candles
+ * (the chain above is thin, but Boo comes from below, so only the bottom matters).
+ */
 export function reach(s: Spike, x: number): number {
-  const half = s.width / 2;
-  const off = Math.abs(x - (s.x + half));
-  return off >= half ? 0 : RUN.ceiling + s.length * (1 - off / half);
+  return x < s.x || x > s.x + s.width ? 0 : RUN.ceiling + s.length;
 }
 
 /** does a spike touch Boo? A forgiving box: a bit smaller than the drawing */
@@ -106,10 +108,11 @@ export function step(r: Run, dt: number, random: () => number = Math.random): vo
   for (const s of r.spikes) s.x -= r.speed * dt;
   r.spikes = r.spikes.filter((s) => s.x + s.width > -0.05);
   if (r.t >= RUN.grace) {
-    r.gap -= r.speed * dt;
+    // counted in time, not distance: Boo always has time to float back up before the next one (a dip lasts ~1 s)
+    r.gap -= dt;
     if (r.gap <= 0) {
-      r.spikes.push({ x: 1.02, width: lerp(0.08, 0.13, random()), length: lerp(0.18, lerp(0.26, 0.36, d), random()) });
-      r.gap = lerp(lerp(0.8, 0.45, d), lerp(1.35, 0.75, d), random());
+      r.spikes.push({ x: 1.02, width: lerp(0.11, 0.16, random()), length: lerp(0.18, lerp(0.26, 0.35, d), random()) });
+      r.gap = lerp(lerp(1.9, 1.25, d), lerp(3, 1.8, d), random());
     }
   }
 

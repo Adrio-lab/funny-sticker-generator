@@ -6,6 +6,7 @@
   import { files, type Sticker } from '../files.svelte';
   import Icon from '../Icon.svelte';
   import { maker } from '../maker.svelte';
+  import { play } from '../play.svelte';
   import { canShareFiles, download, isIos, isPhone, shareFiles } from '../export';
   import { app, go } from '../state.svelte';
   import { toast } from '../toaster.svelte';
@@ -36,9 +37,14 @@
     return () => cancelAnimationFrame(raf);
   });
   const elapsed = $derived(maker.started === null ? 0 : Math.max(0, now - maker.started) / 1000);
-  const progress = $derived(Math.min(0.97, 1 - Math.exp(-elapsed / 11)));
+  // ready: full, and purple; the stickers come when the visitor wants them, after the game
+  const progress = $derived(maker.held ? 1 : Math.min(0.97, 1 - Math.exp(-elapsed / 11)));
   const STAGES = ['Invio le foto…', 'Esagero le espressioni…', 'Aggiungo un po’ di assurdo…', 'Ritaglio i bordi…'];
   const stage = $derived(STAGES[Math.min(STAGES.length - 1, Math.floor(elapsed / 6))]);
+  /** the button appears under the game: on a small phone it may be below the fold */
+  function intoView(node: HTMLElement) {
+    node.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
   const R = 54;
   const C = 2 * Math.PI * R;
 
@@ -72,19 +78,28 @@
   const count = (n: number) => (n === 1 ? '1 adesivo scelto' : `${n} adesivi scelti`);
 </script>
 
-{#if maker.making}
+{#if maker.waiting}
   <div class="making" role="status" aria-live="polite">
-    <div class="ring">
+    <div class="ring" class:ready={maker.held}>
       <svg viewBox="0 0 120 120" aria-hidden="true">
         <circle cx="60" cy="60" r={R} class="track" />
         <circle cx="60" cy="60" r={R} class="fill" style:stroke-dasharray={C} style:stroke-dashoffset={C * (1 - progress)} />
       </svg>
       <span class="pct">{Math.round(progress * 100)}<small>%</small></span>
     </div>
-    <h1>Creo i tuoi adesivi</h1>
-    {#key stage}<p class="stage">{stage}</p>{/key}
-    <p class="small">Ci vogliono circa 20 secondi.</p>
-    <button class="text center" onclick={() => maker.cancel()}>Annulla</button>
+    {#if maker.held}
+      <h1>Sono pronti!</h1>
+      {#if play.over}
+        <button class="next see" onclick={() => maker.reveal()} use:intoView>Vedi i tuoi adesivi</button>
+      {:else}
+        <p class="stage">Finisci la partita e li vedi.</p>
+      {/if}
+    {:else}
+      <h1>Creo i tuoi adesivi</h1>
+      {#key stage}<p class="stage">{stage}</p>{/key}
+      <p class="small">Ci vogliono circa 20 secondi.</p>
+      <button class="text center" onclick={() => maker.cancel()}>Annulla</button>
+    {/if}
   </div>
 
 {:else if !stickers.length}
@@ -156,7 +171,11 @@
   .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
   .ring circle { fill: none; stroke-width: 8; }
   .track { stroke: var(--hairline); }
-  .fill { stroke: var(--ink); stroke-linecap: round; transition: stroke-dashoffset 0.3s linear; }
+  .fill { stroke: var(--ink); stroke-linecap: round; transition: stroke-dashoffset 0.3s linear, stroke 0.5s; }
+  .ready .fill { stroke: #7b5cf0; }
+  .ready { animation: done 0.6s cubic-bezier(0.3, 1.5, 0.5, 1); }
+  @keyframes done { 40% { transform: scale(1.08); } }
+  .see { width: 100%; animation: up 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
   .pct { position: absolute; inset: 0; display: grid; place-content: center; grid-auto-flow: column; align-items: baseline;
     font-size: 40px; font-weight: 540; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
   .pct small { font-size: 18px; font-weight: 480; }

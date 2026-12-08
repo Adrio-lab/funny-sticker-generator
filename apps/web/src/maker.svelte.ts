@@ -15,16 +15,32 @@ class Maker {
   error = $state('');
   /** how many stickers the last sheet gave, when fewer than nine */
   short = $state(0);
+  /**
+   * The new stickers are here but not shown yet: the waiting screen stays (ring full, purple) until the visitor,
+   * done with the little game, taps "Vedi i tuoi adesivi". Not kept across a reload: then they are simply shown.
+   */
+  held = $state(false);
   private controller: AbortController | null = null;
 
   get making() {
     return this.started !== null;
   }
 
+  /** the waiting screen: while making, and while the finished stickers wait for the end of the game */
+  get waiting() {
+    return this.making || this.held;
+  }
+
+  /** "Vedi i tuoi adesivi" */
+  reveal() {
+    this.held = false;
+  }
+
   async make() {
     if (this.making || !files.photos.length) return;
     this.started = performance.now();
     this.error = '';
+    this.held = false;
     this.controller = new AbortController();
     try {
       const { sheet, remaining } = await requestSheet(files.photos, app.style, this.controller.signal);
@@ -36,6 +52,7 @@ class Maker {
       app.selected = stickers.map((s) => s.id);
       app.remaining = remaining;
       this.short = stickers.length < 9 ? stickers.length : 0;
+      this.held = true;
     } catch (e) {
       if ((e as Error)?.name === 'AbortError') return;
       this.error = e instanceof SheetError ? e.message : FAILED;

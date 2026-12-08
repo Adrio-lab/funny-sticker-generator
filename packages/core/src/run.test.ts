@@ -72,10 +72,23 @@ describe('Boo scende', () => {
     expect(r.over).toBe(false);
   });
 
-  it('a spike is a triangle: longest in the middle, nothing past its edges', () => {
+  it('fair: with good timing even the longest, widest chandeliers at full speed can be passed', () => {
+    const r = newRun();
+    for (let i = 0; i < 120 * 60 && !r.over; i++) {
+      // tap so that Boo is at its lowest (half a dip after the tap) when the chandelier is right above it
+      const next = r.spikes.find((s) => s.x + s.width > RUN.booX);
+      const lowestIn = RUN.kick / RUN.lift;
+      if (next && next.x + next.width / 2 - (RUN.booX + RUN.booSize / 2) < r.speed * lowestIn) tap(r);
+      step(r, 1 / 60, () => 0.999);
+    }
+    expect(r.over).toBe(false);
+    expect(r.speed).toBe(RUN.maxSpeed);
+  });
+
+  it('a chandelier reaches down to its candles across its whole width, nothing past its edges', () => {
     const s = { x: 0.5, width: 0.1, length: 0.3 };
     expect(reach(s, 0.55)).toBeCloseTo(RUN.ceiling + 0.3);
-    expect(reach(s, 0.525)).toBeCloseTo(RUN.ceiling + 0.15);
+    expect(reach(s, 0.505)).toBeCloseTo(RUN.ceiling + 0.3);
     expect(reach(s, 0.65)).toBe(0);
     const r = newRun();
     expect(hits(r, { x: RUN.booX, width: 0.1, length: 0.3 })).toBe(true);

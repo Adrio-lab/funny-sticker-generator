@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { unzipSync } from 'fflate';
-import { fakeServer, photos, sheetB64 } from './helpers';
+import { fakeServer, photos, reveal, sheetB64 } from './helpers';
 
 /** Through the whole path with a fake server, up to "Pronti". */
 async function toDone(page: Page, keep?: number[]) {
@@ -11,6 +11,7 @@ async function toDone(page: Page, keep?: number[]) {
   await page.getByRole('button', { name: 'Continua' }).click();
   await page.getByRole('button', { name: 'Crea gli adesivi' }).click();
   await server.release({ b64: await sheetB64(page), remaining: '2' });
+  await reveal(page);
   const boxes = page.getByRole('group', { name: 'Adesivi' }).getByRole('checkbox');
   await expect(boxes).toHaveCount(9);
   if (keep) for (let i = 0; i < 9; i++) if (!keep.includes(i + 1)) await boxes.nth(i).uncheck({ force: true });

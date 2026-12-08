@@ -70,3 +70,13 @@ export function fakeServer(page: Page) {
   };
 }
 
+
+/**
+ * The stickers wait for the end of Boo's game: left alone, Boo hits the first chandelier ~7 s after the start,
+ * then "Vedi i tuoi adesivi" shows them.
+ */
+export async function reveal(page: Page) {
+  const see = page.getByRole('button', { name: 'Vedi i tuoi adesivi' });
+  await expect(see).toBeVisible({ timeout: 15_000 });
+  await see.click();
+}

@@ -92,7 +92,7 @@
   );
 </script>
 
-{#if !app.intro && app.step === 2 && maker.making}
+{#if !app.intro && app.step === 2 && maker.waiting}
   <!-- while the stickers are being made: a little game instead of the waiting sheet -->
   <Game />
 {:else if orbit}

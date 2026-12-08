@@ -1,53 +1,85 @@
 <script lang="ts">
   /**
-   * "Boo scende": the little game in place of the sheet while the stickers are being made (rules in @fsg/core run.ts).
-   * Space bar on a computer, a tap anywhere on a phone: Boo drops from the ceiling under the spikes and floats back up.
-   * When the stickers arrive the screen changes by itself: the game never keeps anyone waiting.
+   * "Boo scende": the little game in place of the sheet while the stickers are being made (rules in @fsg/core run.ts,
+   * look in castle.ts). Space bar on a computer, a tap anywhere on a phone: Boo drops from the ceiling under the
+   * chandeliers and floats back up. The stickers wait for the end of a round (play.over): then "Vedi i tuoi adesivi".
+   *
+   * The little things that make it feel alive: Boo stretches when it dives and squashes when it lands, leaves a trail,
+   * "Che pelo!" for a close shave, a pop every 100 points, "Nuovo record!", a shake when it hits.
    */
-  import { newRun, RUN, score, step, tap } from '@fsg/core';
+  import { newRun, RUN, score, step, tap, type Spike } from '@fsg/core';
   import { onMount } from 'svelte';
   import { BOX, GHOST } from './boo';
+  import { drawChandelier, drawWall, INK } from './castle';
+  import { maker } from './maker.svelte';
+  import { play } from './play.svelte';
 
   const BEST_KEY = 'fsg-best';
   const PURPLE = '#7B5CF0';
-  const INK = '#1d1d1b';
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let canvas: HTMLCanvasElement;
-  let run = newRun();
-  let best = 0;
   let shownBest = $state(0);
 
-  function readBest() {
-    try {
-      return Number(localStorage.getItem(BEST_KEY)) || 0;
-    } catch {
-      return 0;
-    }
-  }
-  function keepBest(n: number) {
-    if (n <= best) return;
-    best = n;
-    shownBest = n;
-    try {
-      localStorage.setItem(BEST_KEY, String(n));
-    } catch {
-      /* private windows: the record lasts this visit only */
-    }
-  }
-
-  /** a tap: down; after a crash, a new game */
-  function press() {
-    if (run.over) run = newRun();
-    else tap(run);
-  }
-
-  /** taps on buttons and links (Annulla) stay theirs */
+  /** taps on buttons and links (Annulla, Vedi i tuoi adesivi) stay theirs */
   const ownTarget = (e: Event) => !!(e.target as Element | null)?.closest?.('button, a, input, label, select, textarea, dialog');
 
   onMount(() => {
-    best = readBest();
+    let run = newRun();
+    /** how far the castle has slid (at half the game's speed, for depth) and the clock of its little movements */
+    let wall = 0;
+    let clock = 0;
+    let best = 0;
+    try {
+      best = Number(localStorage.getItem(BEST_KEY)) || 0;
+    } catch {
+      /* private windows */
+    }
     shownBest = best;
+    const startBest = () => best;
+    let beatenAt = 0; // the record of when this round started; beaten once → "Nuovo record!"
+    let toBeat = startBest();
+
+    function keepBest(n: number) {
+      if (n <= best) return;
+      best = n;
+      shownBest = n;
+      try {
+        localStorage.setItem(BEST_KEY, String(n));
+      } catch {
+        /* the record lasts this visit only */
+      }
+    }
+
+    // ---- the juice
+    type Pop = { text: string; x: number; y: number; born: number; color: string; size: number };
+    let pops: Pop[] = [];
+    type Dot = { x: number; y: number; born: number; r: number };
+    let trail: Dot[] = [];
+    /** Boo's squash and stretch (−: squashed, +: stretched), the shake of a crash */
+    let squash = 0;
+    let shake = 0;
+    let lastMilestone = 0;
+    /** the closest a chandelier came to Boo while passing over it */
+    const shave = new WeakMap<Spike, number>();
+    const pop = (text: string, x: number, y: number, color = INK, size = 0.06) => pops.push({ text, x, y, born: clock, color, size });
+
+    function press() {
+      if (run.over) {
+        run = newRun();
+        play.over = false;
+        lastMilestone = 0;
+        toBeat = best;
+        beatenAt = 0;
+        pops = [];
+        return;
+      }
+      const wasUp = run.vy === 0;
+      tap(run);
+      if (wasUp && run.vy > 0) squash = 0.22;
+    }
+
     const g = canvas.getContext('2d')!;
     const ghost = new Path2D(GHOST);
 
@@ -65,105 +97,178 @@
 
     let size = 0;
     const fit = () => {
-      const box = canvas.getBoundingClientRect();
+      const r = canvas.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 3);
-      size = box.width;
-      canvas.width = Math.round(box.width * dpr);
-      canvas.height = Math.round(box.height * dpr);
+      size = r.width;
+      canvas.width = Math.round(r.width * dpr);
+      canvas.height = Math.round(r.height * dpr);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     const ro = new ResizeObserver(fit);
     ro.observe(canvas);
     fit();
 
-    const draw = () => {
+    const font = (weight: number, px: number) => `${weight} ${Math.round(px)}px Inter, system-ui, sans-serif`;
+    const pad5 = (n: number) => String(n).padStart(5, '0');
+
+    function draw() {
       const S = size;
-      g.clearRect(0, 0, S, S);
-      // the ceiling, and a faint floor
-      g.fillStyle = '#f1f1f1';
-      g.fillRect(0, 0, S, RUN.ceiling * S);
-      g.strokeStyle = '#e6e6e6';
-      g.lineWidth = 1;
-      g.setLineDash([6, 6]);
-      g.beginPath();
-      g.moveTo(0, RUN.floor * S);
-      g.lineTo(S, RUN.floor * S);
-      g.stroke();
-      g.setLineDash([]);
+      g.save();
+      if (shake > 0 && !still) g.translate((Math.random() - 0.5) * shake * S * 0.03, (Math.random() - 0.5) * shake * S * 0.03);
 
-      // the spikes: triangles hanging from the ceiling, a little rounded at the tip
-      g.fillStyle = INK;
-      g.lineJoin = 'round';
-      g.lineWidth = S * 0.012;
-      g.strokeStyle = INK;
-      for (const s of run.spikes) {
+      drawWall(g, S, wall, RUN.ceiling, RUN.floor, still ? 0 : clock);
+      for (const s of run.spikes) drawChandelier(g, S, s, RUN.ceiling, still ? 0 : clock);
+
+      // the trail: little purple dots left behind on the way down
+      for (const d of trail) {
+        const age = (clock - d.born) / 0.5;
+        g.globalAlpha = Math.max(0, 0.45 * (1 - age));
+        g.fillStyle = PURPLE;
         g.beginPath();
-        g.moveTo(s.x * S, RUN.ceiling * S);
-        g.lineTo((s.x + s.width / 2) * S, (RUN.ceiling + s.length) * S);
-        g.lineTo((s.x + s.width) * S, RUN.ceiling * S);
-        g.closePath();
+        g.arc(d.x * S, d.y * S, d.r * S * (1 - age * 0.5), 0, Math.PI * 2);
         g.fill();
-        g.stroke();
       }
+      g.globalAlpha = 1;
 
-      // Boo: tilts a little with its speed, squashes when it hits the ceiling
+      // Boo: stretched on the way down, squashed when it lands, tilted with its speed; spinning when it is hit
       const h = RUN.booSize * S;
       const w = (h * BOX[2]) / BOX[3];
-      const cx = (RUN.booX + RUN.booSize / 2) * S;
-      const cy = run.y * S + h / 2;
       g.save();
-      g.translate(cx, cy);
-      g.rotate(Math.max(-0.35, Math.min(0.35, run.vy * 0.2)));
-      if (run.over) g.globalAlpha = 0.55;
+      g.translate((RUN.booX + RUN.booSize / 2) * S, run.y * S + h / 2);
+      g.rotate(run.over ? 0.6 : Math.max(-0.3, Math.min(0.3, run.vy * 0.18)));
+      g.scale(1 - squash * 0.6, 1 + squash);
       g.scale(w / BOX[2], h / BOX[3]);
       g.translate(-BOX[0] - BOX[2] / 2, -BOX[1] - BOX[3] / 2);
       g.fillStyle = PURPLE;
       g.fill(ghost);
       g.restore();
 
-      // the score (and the record), top right, under the ceiling
+      // the score on a white pill, top right; the record under it
+      const fs = S * 0.048;
+      g.font = `600 ${Math.round(fs)}px "JetBrains Mono", ui-monospace, monospace`;
       g.textAlign = 'right';
-      g.textBaseline = 'top';
-      g.font = `500 ${Math.round(S * 0.05)}px "JetBrains Mono", ui-monospace, monospace`;
-      g.fillStyle = INK;
-      const pad = (n: number) => String(n).padStart(5, '0');
-      g.fillText(pad(score(run)), S * 0.95, (RUN.ceiling + 0.03) * S);
-      if (best) {
-        g.fillStyle = '#6b6b67';
-        g.fillText(`REC ${pad(best)}`, S * 0.95, (RUN.ceiling + 0.1) * S);
-      }
-
-      // a word at the start, and after a crash
-      g.textAlign = 'center';
       g.textBaseline = 'middle';
-      if (run.over) {
+      const sx = S * 0.95, sy = (RUN.ceiling + 0.055) * S;
+      const label = pad5(score(run));
+      const lw = g.measureText(label).width;
+      const sinceMilestone = clock - lastMilestoneAt;
+      g.fillStyle = sinceMilestone < 0.4 ? PURPLE : '#ffffff';
+      g.beginPath();
+      g.roundRect(sx - lw - fs * 0.6, sy - fs * 0.75, lw + fs * 1.2, fs * 1.5, fs * 0.75);
+      g.fill();
+      g.fillStyle = sinceMilestone < 0.4 ? '#ffffff' : INK;
+      g.fillText(label, sx, sy + fs * 0.04);
+      if (best) {
+        g.font = `500 ${Math.round(fs * 0.7)}px "JetBrains Mono", ui-monospace, monospace`;
         g.fillStyle = INK;
-        g.font = `600 ${Math.round(S * 0.075)}px Inter, system-ui, sans-serif`;
-        g.fillText('Ahia!', S / 2, S * 0.62);
-        g.fillStyle = '#6b6b67';
-        g.font = `400 ${Math.round(S * 0.045)}px Inter, system-ui, sans-serif`;
-        g.fillText(coarse ? 'Tocca per riprovare' : 'Spazio per riprovare', S / 2, S * 0.72);
-      } else if (run.t < RUN.grace) {
-        g.globalAlpha = Math.min(1, (RUN.grace - run.t) / 1.2);
-        g.fillStyle = '#6b6b67';
-        g.font = `400 ${Math.round(S * 0.048)}px Inter, system-ui, sans-serif`;
-        g.fillText(coarse ? 'Tocca per far scendere Boo' : 'Premi spazio per far scendere Boo', S / 2, S * 0.66);
-        g.fillText('ed evita le punte', S / 2, S * 0.73);
+        g.globalAlpha = 0.6;
+        g.fillText(`REC ${pad5(best)}`, sx, sy + fs * 1.3);
         g.globalAlpha = 1;
       }
-    };
 
+      // pops: words that jump out and float away
+      g.textAlign = 'center';
+      for (const p of pops) {
+        const age = (clock - p.born) / 0.9;
+        if (age >= 1) continue;
+        const k = age < 0.15 ? age / 0.15 : 1;
+        g.globalAlpha = 1 - Math.max(0, age - 0.6) / 0.4;
+        g.font = font(800, S * p.size * (0.6 + 0.4 * k));
+        g.fillStyle = p.color;
+        g.fillText(p.text, p.x * S, (p.y - age * 0.06) * S);
+      }
+      g.globalAlpha = 1;
+
+      // a white card for the words at the start and after a hit
+      const card = (y0: number, y1: number) => {
+        g.fillStyle = 'rgba(255, 255, 255, 0.94)';
+        g.beginPath();
+        g.roundRect(S * 0.1, y0 * S, S * 0.8, (y1 - y0) * S, S * 0.05);
+        g.fill();
+      };
+      g.textBaseline = 'middle';
+      if (run.over) {
+        card(0.5, maker.held ? 0.86 : 0.78);
+        g.fillStyle = INK;
+        g.font = font(800, S * 0.085);
+        g.fillText('Ahia!', S / 2, S * 0.585);
+        g.fillStyle = '#6b6b67';
+        g.font = font(400, S * 0.045);
+        g.fillText(coarse ? 'Tocca per riprovare' : 'Spazio per riprovare', S / 2, S * 0.68);
+        if (maker.held) {
+          g.fillStyle = PURPLE;
+          g.font = font(700, S * 0.045);
+          g.fillText('I tuoi adesivi sono pronti ↓', S / 2, S * 0.77);
+        }
+      } else if (run.t < RUN.grace) {
+        g.globalAlpha = Math.min(1, (RUN.grace - run.t) / 1.2);
+        card(0.56, 0.8);
+        g.fillStyle = INK;
+        g.font = font(700, S * 0.05);
+        g.fillText(coarse ? 'Tocca per far scendere Boo' : 'Premi spazio: Boo scende', S / 2, S * 0.64);
+        g.fillStyle = '#6b6b67';
+        g.font = font(400, S * 0.045);
+        g.fillText('e schiva i lampadari', S / 2, S * 0.72);
+        g.globalAlpha = 1;
+      }
+      g.restore();
+    }
+
+    let lastMilestoneAt = -9;
     let last = performance.now();
     let raf = 0;
     const tick = (now: number) => {
       const dt = Math.min((now - last) / 1000, 0.05); // a hidden tab does not jump ahead
       last = now;
+      clock += dt;
       const wasOver = run.over;
+      const wasDown = run.vy !== 0 || run.y > RUN.ceiling;
       step(run, dt);
-      if (run.over && !wasOver) keepBest(score(run));
+      if (!run.over) wall += run.speed * dt * 0.5;
+
+      // landing back on the ceiling: a squash
+      if (wasDown && run.vy === 0 && run.y === RUN.ceiling) squash = -0.18;
+      squash *= Math.exp(-dt * 9);
+
+      // the trail on the way down
+      if (!run.over && run.vy > 0.25 && !still) trail.push({ x: RUN.booX + RUN.booSize * 0.35, y: run.y + RUN.booSize * 0.3, born: clock, r: 0.012 + Math.random() * 0.01 });
+      for (const d of trail) d.x -= run.speed * dt;
+      trail = trail.filter((d) => clock - d.born < 0.5);
+
+      // close shaves: how near each chandelier came while it was over Boo
+      const booTop = run.y + RUN.booSize * 0.18;
+      for (const s of run.spikes) {
+        const over = s.x < RUN.booX + RUN.booSize && s.x + s.width > RUN.booX;
+        if (over) shave.set(s, Math.min(shave.get(s) ?? 1, booTop - (RUN.ceiling + s.length)));
+        else if (s.x + s.width <= RUN.booX && shave.has(s)) {
+          if ((shave.get(s) ?? 1) < 0.035 && !run.over) pop('Che pelo!', RUN.booX + 0.2, run.y + 0.25, PURPLE, 0.06);
+          shave.delete(s);
+        }
+      }
+
+      // every 100 points a pop, and the record once it is beaten
+      const sc = score(run);
+      const m = Math.floor(sc / 100);
+      if (!run.over && m > lastMilestone) {
+        lastMilestone = m;
+        lastMilestoneAt = clock;
+        pop(`${m * 100}!`, 0.5, 0.42, INK, 0.11);
+      }
+      if (!run.over && toBeat > 0 && sc > toBeat && !beatenAt) {
+        beatenAt = clock;
+        pop('Nuovo record!', 0.5, 0.3, PURPLE, 0.08);
+      }
+
+      if (run.over && !wasOver) {
+        keepBest(sc);
+        shake = 1;
+        play.over = true;
+      }
+      shake = Math.max(0, shake - dt / 0.35);
       draw();
       raf = requestAnimationFrame(tick);
     };
+    play.over = false;
     raf = requestAnimationFrame(tick);
 
     return () => {
@@ -172,12 +277,13 @@
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('pointerdown', onPointer);
       keepBest(score(run));
+      play.over = false;
     };
   });
 </script>
 
 <div class="sheet game" role="img"
-  aria-label="Minigioco mentre aspetti: {coarse ? 'tocca lo schermo' : 'premi spazio'} per far scendere Boo ed evitare le punte. Record {shownBest}.">
+  aria-label="Minigioco mentre aspetti: {coarse ? 'tocca lo schermo' : 'premi spazio'} per far scendere Boo e schivare i lampadari. Record {shownBest}.">
   <canvas bind:this={canvas} aria-hidden="true"></canvas>
 </div>
 
